@@ -1,0 +1,7 @@
+[
+  { "id": "list-backlog", "name": "Backlog", "closed": false, "idBoard": "board-openkanban", "pos": 65536, "subscribed": false, "softLimit": null },
+  { "id": "list-todo", "name": "A Fazer", "closed": false, "idBoard": "board-openkanban", "pos": 131072, "subscribed": false, "softLimit": null },
+  { "id": "list-doing", "name": "Em Andamento", "closed": false, "idBoard": "board-openkanban", "pos": 196608, "subscribed": true, "softLimit": null },
+  { "id": "list-review", "name": "Em Revisão", "closed": false, "idBoard": "board-openkanban", "pos": 262144, "subscribed": false, "softLimit": null },
+  { "id": "list-done", "name": "Concluído", "closed": false, "idBoard": "board-openkanban", "pos": 327680, "subscribed": false, "softLimit": null }
+]

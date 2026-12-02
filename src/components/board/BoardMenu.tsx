@@ -1,0 +1,479 @@
+import { X, Check, Image, Archive, RotateCcw, Trash2, UserPlus, Upload, GripVertical } from "lucide-react";
+import { useState } from "react";
+import {
+  DndContext,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { useBoardStore } from "@/store/board-store";
+import { useUiStore, toast } from "@/store/ui-store";
+import { AutomationPanel } from "@/components/automation/AutomationPanel";
+import { Avatar } from "@/components/ui/avatar";
+import { Crown } from "@/components/ui/crown";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/cn";
+import type { Member } from "@/types/trello";
+
+const BOARD_BACKGROUNDS = [
+  { label: "Azul", color: "#0079BF" },
+  { label: "Laranja", color: "#D29034" },
+  { label: "Verde", color: "#519839" },
+  { label: "Vermelho", color: "#B04632" },
+  { label: "Roxo", color: "#89609E" },
+  { label: "Rosa", color: "#CD5A91" },
+  { label: "Cinza", color: "#838C91" },
+  { label: "Escuro", color: "#1D2125" },
+];
+
+/** Menu lateral direito do board (estilo Trello: menu com scroll). */
+export function BoardMenu() {
+  const board = useBoardStore((s) => s.board);
+  const updateBoard = useBoardStore((s) => s.updateBoard);
+  const menuOpen = useUiStore((s) => s.menuOpen);
+  const setMenuOpen = useUiStore((s) => s.setMenuOpen);
+
+  return (
+    <>
+      {menuOpen && (
+        <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} aria-hidden />
+      )}
+      <aside
+        className={cn(
+          "fixed right-0 top-0 z-50 flex h-full w-[340px] flex-col bg-trello-list shadow-2xl transition-transform duration-200",
+          menuOpen ? "translate-x-0" : "translate-x-full",
+        )}
+        aria-hidden={!menuOpen}
+      >
+        <header className="flex items-center justify-between border-b border-black/10 px-4 py-3">
+          <h2 className="text-sm font-semibold text-trello-navy">Menu</h2>
+          <button
+            onClick={() => setMenuOpen(false)}
+            className="grid h-8 w-8 place-items-center rounded-full text-trello-navy hover:bg-black/10"
+            aria-label="Fechar menu"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+
+        <div className="flex-1 overflow-y-auto">
+          {/* Sobre este quadro */}
+          {board && (
+            <section className="border-b border-black/10 p-3">
+              <h3 className="mb-2 text-sm font-semibold text-trello-navy">Sobre este quadro</h3>
+              <p className="text-xs text-trello-faint">{board.desc}</p>
+              <div className="mt-2 flex items-center gap-1.5">
+                <div className="flex items-center -space-x-1.5">
+                  {board.members.map((m) => (
+                    <span key={m.id} className="rounded-full ring-2 ring-trello-list">
+                      <Avatar initials={m.initials} color={m.avatarColor} size="sm" title={m.fullName} />
+                    </span>
+                  ))}
+                </div>
+                <span className="text-xs text-trello-faint">
+                  {board.members.length} membros · privado
+                </span>
+              </div>
+            </section>
+          )}
+
+          {/* Membros do quadro (adicionar/remover) */}
+          <MembersSection />
+
+          {/* Fundo */}
+          {board && (
+            <section className="border-b border-black/10 p-3">
+              <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-trello-navy">
+                <Image className="h-4 w-4 text-trello-faint" />
+                Fundo do quadro
+              </h3>
+              <div className="grid grid-cols-4 gap-1.5">
+                {BOARD_BACKGROUNDS.map((bg) => (
+                  <button
+                    key={bg.color}
+                    onClick={() => updateBoard({ prefs: { ...board.prefs, background: bg.color, backgroundImage: null } })}
+                    title={bg.label}
+                    className="group relative h-10 rounded-lg transition-transform hover:scale-105"
+                    style={{ backgroundColor: bg.color }}
+                  >
+                    {board.prefs.background === bg.color && !board.prefs.backgroundImage && (
+                      <span className="absolute inset-0 grid place-items-center">
+                        <Check className="h-4 w-4 text-white drop-shadow" />
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2 flex items-center gap-1.5">
+                <label className="flex flex-1 cursor-pointer items-center gap-1.5 rounded-md bg-black/5 px-2 py-1.5 text-xs font-medium text-trello-navy hover:bg-black/10">
+                  <Upload className="h-3.5 w-3.5" />
+                  Enviar imagem de fundo
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        updateBoard({
+                          prefs: { ...board.prefs, backgroundImage: reader.result as string },
+                        });
+                        toast.success("Imagem de fundo aplicada");
+                      };
+                      reader.readAsDataURL(file);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                {board.prefs.backgroundImage && (
+                  <button
+                    onClick={() => updateBoard({ prefs: { ...board.prefs, backgroundImage: null } })}
+                    className="shrink-0 rounded-md px-2 py-1.5 text-xs text-trello-faint hover:bg-black/10"
+                    title="Remover imagem de fundo"
+                  >
+                    Remover
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* Cards arquivados */}
+          <ArchivedCardsSection />
+
+          {/* Automações */}
+          <AutomationPanel />
+        </div>
+      </aside>
+    </>
+  );
+}
+
+/** Membros do quadro: listar, remover, renomear, reordenar e promover a líder (máx. 3). */
+function MembersSection() {
+  const board = useBoardStore((s) => s.board);
+  const addMember = useBoardStore((s) => s.addMember);
+  const removeMember = useBoardStore((s) => s.removeMember);
+  const renameMember = useBoardStore((s) => s.renameMember);
+  const updateMember = useBoardStore((s) => s.updateMember);
+  const toggleMemberLeader = useBoardStore((s) => s.toggleMemberLeader);
+  const moveMember = useBoardStore((s) => s.moveMember);
+  const [name, setName] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [emailId, setEmailId] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const [emailDraft, setEmailDraft] = useState("");
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+  );
+
+  if (!board) return null;
+
+  const leaders = board.members.filter((m) => m.isLeader).length;
+
+  const submit = () => {
+    if (!name.trim()) return;
+    addMember(name);
+    toast.success(`Membro "${name.trim()}" adicionado`);
+    setName("");
+  };
+
+  const commitRename = (id: string) => {
+    const trimmed = draft.trim();
+    if (trimmed) renameMember(id, trimmed);
+    setEditingId(null);
+  };
+
+  const promote = (m: Member) => {
+    if (!m.isLeader && leaders >= 3) {
+      toast.error("Máximo de 3 líderes por quadro.");
+      return;
+    }
+    toggleMemberLeader(m.id);
+  };
+
+  const handleDragEnd = (e: DragEndEvent) => {
+    const { active, over } = e;
+    if (!over || active.id === over.id) return;
+    const to = board.members.findIndex((m) => m.id === over.id);
+    if (to === -1) return;
+    moveMember(String(active.id), to);
+  };
+
+  return (
+    <section className="border-b border-black/10 p-3">
+      <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-trello-navy">
+        <UserPlus className="h-4 w-4 text-trello-faint" />
+        Membros do quadro
+        <span className="text-[11px] font-normal text-trello-faint">
+          ({leaders}/3 líderes)
+        </span>
+      </h3>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableContext items={board.members.map((m) => m.id)} strategy={verticalListSortingStrategy}>
+          <ul className="flex flex-col gap-1">
+            {board.members.map((m) => (
+              <SortableMemberRow
+                key={m.id}
+                member={m}
+                editing={editingId === m.id}
+                draft={draft}
+                onDraftChange={setDraft}
+                onStartEdit={() => {
+                  setEditingId(m.id);
+                  setDraft(m.fullName);
+                }}
+                onCommit={() => commitRename(m.id)}
+                onCancel={() => setEditingId(null)}
+                editingEmail={emailId === m.id}
+                emailDraft={emailDraft}
+                onEmailDraftChange={setEmailDraft}
+                onStartEmailEdit={() => {
+                  setEmailId(m.id);
+                  setEmailDraft(m.email ?? "");
+                }}
+                onCommitEmail={() => {
+                  const v = emailDraft.trim();
+                  updateMember(m.id, { email: v || undefined });
+                  setEmailId(null);
+                }}
+                onPromote={() => promote(m)}
+                onRemove={() => {
+                  removeMember(m.id);
+                  toast.info(`Membro "${m.fullName}" removido`);
+                }}
+              />
+            ))}
+          </ul>
+        </SortableContext>
+      </DndContext>
+      <div className="mt-2 flex gap-1.5">
+        <Input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && submit()}
+          placeholder="Nome do novo membro…"
+          className="h-8 min-w-0 flex-1 text-sm"
+        />
+        <Button size="sm" onClick={submit} disabled={!name.trim()}>
+          Adicionar
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** Linha de membro arrastável, renomeável e com coroa de líder (uma única coroa). */
+function SortableMemberRow({
+  member,
+  editing,
+  draft,
+  onDraftChange,
+  onStartEdit,
+  onCommit,
+  onCancel,
+  editingEmail,
+  emailDraft,
+  onEmailDraftChange,
+  onStartEmailEdit,
+  onCommitEmail,
+  onPromote,
+  onRemove,
+}: {
+  member: Member;
+  editing: boolean;
+  draft: string;
+  onDraftChange: (v: string) => void;
+  onStartEdit: () => void;
+  onCommit: () => void;
+  onCancel: () => void;
+  editingEmail: boolean;
+  emailDraft: string;
+  onEmailDraftChange: (v: string) => void;
+  onStartEmailEdit: () => void;
+  onCommitEmail: () => void;
+  onPromote: () => void;
+  onRemove: () => void;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: member.id });
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn(
+        "group flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-black/5",
+        isDragging && "opacity-60",
+      )}
+    >
+      <button
+        {...attributes}
+        {...listeners}
+        className="grid h-5 w-5 shrink-0 cursor-grab touch-none place-items-center rounded text-trello-faint hover:bg-black/10"
+        aria-label={`Reordenar ${member.fullName}`}
+        title="Arraste para reordenar"
+      >
+        <GripVertical className="h-3.5 w-3.5" />
+      </button>
+      <Avatar initials={member.initials} color={member.avatarColor} size="sm" />
+      <div className="min-w-0 flex-1">
+        {editing ? (
+          <input
+            autoFocus
+            value={draft}
+            onChange={(e) => onDraftChange(e.target.value)}
+            onBlur={onCommit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+              if (e.key === "Escape") onCancel();
+            }}
+            className="h-6 w-full rounded border border-trello-blue px-1.5 text-sm outline-none"
+          />
+        ) : (
+          <span
+            onClick={onStartEdit}
+            className="block cursor-pointer truncate text-sm text-trello-navy"
+            title="Clique para renomear"
+          >
+            {member.fullName}
+          </span>
+        )}
+        {editingEmail ? (
+          <input
+            autoFocus
+            type="email"
+            value={emailDraft}
+            onChange={(e) => onEmailDraftChange(e.target.value)}
+            onBlur={onCommitEmail}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+              if (e.key === "Escape") onCommitEmail();
+            }}
+            placeholder="e-mail (Google Agenda)…"
+            className="mt-0.5 h-6 w-full rounded border border-trello-blue px-1.5 text-xs outline-none"
+          />
+        ) : (
+          <button
+            onClick={onStartEmailEdit}
+            className="block max-w-full cursor-pointer truncate text-left text-xs text-trello-faint hover:text-trello-blue"
+            title="Adicionar/editar e-mail (Google Agenda)"
+          >
+            {member.email || "adicionar e-mail…"}
+          </button>
+        )}
+      </div>
+      <button
+        onClick={onPromote}
+        className={cn(
+          "grid h-6 w-6 shrink-0 place-items-center rounded transition-opacity",
+          member.isLeader
+            ? "text-amber-500"
+            : "text-trello-faint opacity-0 hover:bg-black/10 hover:text-amber-500 group-hover:opacity-100",
+        )}
+        aria-label={member.isLeader ? `Remover líder de ${member.fullName}` : `Promover ${member.fullName} a líder`}
+        title={member.isLeader ? "Remover líder" : "Promover a líder"}
+      >
+        <Crown className="h-4 w-4" />
+      </button>
+      <button
+        onClick={onRemove}
+        className="grid h-6 w-6 shrink-0 place-items-center rounded text-trello-faint opacity-0 hover:bg-red-50 hover:text-red-600 group-hover:opacity-100"
+        aria-label={`Remover ${member.fullName}`}
+        title="Remover membro"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </li>
+  );
+}
+
+/** Cards arquivados: lista com reativar/excluir definitivamente (auto-exclusão em 30 dias). */
+function ArchivedCardsSection() {
+  const cards = useBoardStore((s) => s.cards);
+  const lists = useBoardStore((s) => s.lists);
+  const restoreCard = useBoardStore((s) => s.restoreCard);
+  const deleteCardPermanently = useBoardStore((s) => s.deleteCardPermanently);
+
+  const archived = cards
+    .filter((c) => c.closed)
+    .sort((a, b) => (b.archivedAt ?? "").localeCompare(a.archivedAt ?? ""));
+
+  return (
+    <section className="border-b border-black/10 p-3">
+      <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-trello-navy">
+        <Archive className="h-4 w-4 text-trello-faint" />
+        Cards arquivados
+        {archived.length > 0 && (
+          <span className="rounded-full bg-black/10 px-1.5 text-[11px] font-bold text-trello-muted">
+            {archived.length}
+          </span>
+        )}
+      </h3>
+      {archived.length === 0 ? (
+        <p className="text-xs text-trello-faint">
+          Nenhum card arquivado. Cards arquivados são excluídos automaticamente após 30 dias.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-1.5">
+          {archived.map((card) => {
+            const listName = lists.find((l) => l.id === card.idList)?.name ?? "—";
+            return (
+              <li
+                key={card.id}
+                className="group flex items-start gap-2 rounded-lg bg-white p-2 shadow-card"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-trello-navy">{card.name}</p>
+                  <p className="text-xs text-trello-faint">
+                    em {listName}
+                    {card.archivedAt &&
+                      ` · excluído automaticamente em ${new Date(
+                        new Date(card.archivedAt).getTime() + 30 * 24 * 60 * 60 * 1000,
+                      ).toLocaleDateString("pt-BR")}`}
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-0.5">
+                  <button
+                    onClick={() => {
+                      restoreCard(card.id);
+                      toast.success(`Card "${card.name}" reativado`);
+                    }}
+                    className="grid h-7 w-7 place-items-center rounded-md text-trello-muted hover:bg-trello-blue/10 hover:text-trello-blue"
+                    title="Reativar card"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => {
+                      deleteCardPermanently(card.id);
+                      toast.info(`Card "${card.name}" excluído definitivamente`);
+                    }}
+                    className="grid h-7 w-7 place-items-center rounded-md text-trello-muted hover:bg-red-50 hover:text-red-600"
+                    title="Excluir definitivamente"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

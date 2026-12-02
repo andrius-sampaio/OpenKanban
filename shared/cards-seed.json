@@ -1,0 +1,535 @@
+[
+  {
+    "id": "card-1",
+    "idShort": 1,
+    "idBoard": "board-openkanban",
+    "idList": "list-todo",
+    "name": "Criar página de login responsiva",
+    "desc": "Implementar o formulário de login seguindo o novo design system.\n\n## Critérios de aceite\n\n- [ ] Validação de e-mail e senha\n- [ ] Estado de carregamento no botão\n- [ ] Link para recuperar senha\n\n> Reutilizar o componente `Input` do design system.",
+    "closed": false,
+    "pos": 65536,
+    "due": "2026-12-04T23:59:59.999Z",
+    "dueComplete": false,
+    "start": null,
+    "idLabels": [
+      "lbl-design"
+    ],
+    "cover": {
+      "idAttachment": null,
+      "color": "purple",
+      "size": "normal",
+      "brightness": "light"
+    },
+    "idAttachmentCover": null,
+    "badges": {
+      "checkItems": 0,
+      "checkItemsChecked": 0,
+      "comments": 0,
+      "attachments": 1,
+      "description": true,
+      "due": "2026-12-04T23:59:59.999Z",
+      "dueComplete": false,
+      "start": null,
+      "votes": 0
+    },
+    "checklists": [],
+    "attachments": [
+      {
+        "id": "att-1",
+        "name": "login-mockup.png",
+        "url": "#",
+        "date": "2026-11-27T14:00:00.000Z",
+        "bytes": 384256,
+        "mimeType": "image/png",
+        "pos": 16384,
+        "edgeColor": "#C377E0",
+        "isUpload": true
+      }
+    ],
+    "comments": [],
+    "dateLastActivity": "2026-11-27T14:05:00.000Z",
+    "idMembers": []
+  },
+  {
+    "id": "card-2",
+    "idShort": 2,
+    "idBoard": "board-openkanban",
+    "idList": "list-todo",
+    "name": "Endpoint de notificações (websocket)",
+    "desc": "Criar endpoint WS para notificações em tempo real.\n\nReferência: RFC 6455 e padronização de eventos do produto.",
+    "closed": false,
+    "pos": 131072,
+    "due": null,
+    "dueComplete": false,
+    "start": null,
+    "idLabels": [
+      "lbl-api",
+      "lbl-priority"
+    ],
+    "cover": {
+      "idAttachment": null,
+      "color": null,
+      "size": "normal",
+      "brightness": "light"
+    },
+    "idAttachmentCover": null,
+    "badges": {
+      "checkItems": 0,
+      "checkItemsChecked": 0,
+      "comments": 0,
+      "attachments": 0,
+      "description": true,
+      "due": null,
+      "dueComplete": false,
+      "start": null,
+      "votes": 0
+    },
+    "checklists": [],
+    "attachments": [],
+    "comments": [],
+    "dateLastActivity": "2026-11-29T10:00:00.000Z",
+    "idMembers": []
+  },
+  {
+    "id": "card-3",
+    "idShort": 3,
+    "idBoard": "board-openkanban",
+    "idList": "list-doing",
+    "name": "Componente de quadro Kanban (drag & drop)",
+    "desc": "Núcleo do produto. Drag & drop entre listas com indexação fracionária de posição — mesmo padrão do Trello (`pos` float com buffer 2^14).",
+    "closed": false,
+    "pos": 65536,
+    "due": "2026-12-02T23:59:59.999Z",
+    "dueComplete": false,
+    "start": "2026-11-24T09:00:00.000Z",
+    "idLabels": [
+      "lbl-priority"
+    ],
+    "cover": {
+      "idAttachment": null,
+      "color": "blue",
+      "size": "full",
+      "brightness": "dark"
+    },
+    "idAttachmentCover": null,
+    "badges": {
+      "checkItems": 5,
+      "checkItemsChecked": 3,
+      "comments": 0,
+      "attachments": 0,
+      "description": true,
+      "due": "2026-12-02T23:59:59.999Z",
+      "dueComplete": false,
+      "start": "2026-11-24T09:00:00.000Z",
+      "votes": 0
+    },
+    "checklists": [
+      {
+        "id": "chk-3",
+        "name": "Requisitos do DnD",
+        "idBoard": "board-openkanban",
+        "idCard": "card-3",
+        "pos": 16384,
+        "checkItems": [
+          {
+            "id": "chi-3-1",
+            "name": "Mover card dentro da mesma lista",
+            "pos": 16384,
+            "state": "complete",
+            "due": null
+          },
+          {
+            "id": "chi-3-2",
+            "name": "Mover card entre listas",
+            "pos": 32768,
+            "state": "complete",
+            "due": null
+          },
+          {
+            "id": "chi-3-3",
+            "name": "Recalcular pos com ponto médio",
+            "pos": 49152,
+            "state": "complete",
+            "due": null
+          },
+          {
+            "id": "chi-3-4",
+            "name": "Atualização otimista + sync com debounce",
+            "pos": 65536,
+            "state": "incomplete",
+            "due": null
+          },
+          {
+            "id": "chi-3-5",
+            "name": "Autoscroll ao arrastar",
+            "pos": 81920,
+            "state": "incomplete",
+            "due": null
+          }
+        ]
+      }
+    ],
+    "attachments": [],
+    "comments": [],
+    "dateLastActivity": "2026-11-29T22:10:00.000Z",
+    "idMembers": []
+  },
+  {
+    "id": "card-4",
+    "idShort": 4,
+    "idBoard": "board-openkanban",
+    "idList": "list-doing",
+    "name": "Modal de detalhes do card (card back)",
+    "desc": "Descrição em markdown, checklists com barra de progresso, anexos, comentários e campos personalizados na barra lateral.",
+    "closed": false,
+    "pos": 131072,
+    "due": "2026-12-06T23:59:59.999Z",
+    "dueComplete": false,
+    "start": null,
+    "idLabels": [
+      "lbl-design",
+      "lbl-priority"
+    ],
+    "cover": {
+      "idAttachment": null,
+      "color": null,
+      "size": "normal",
+      "brightness": "light"
+    },
+    "idAttachmentCover": null,
+    "badges": {
+      "checkItems": 0,
+      "checkItemsChecked": 0,
+      "comments": 0,
+      "attachments": 0,
+      "description": true,
+      "due": "2026-12-06T23:59:59.999Z",
+      "dueComplete": false,
+      "start": null,
+      "votes": 0
+    },
+    "checklists": [],
+    "attachments": [],
+    "comments": [],
+    "dateLastActivity": "2026-11-29T09:30:00.000Z",
+    "idMembers": []
+  },
+  {
+    "id": "card-5",
+    "idShort": 5,
+    "idBoard": "board-openkanban",
+    "idList": "list-review",
+    "name": "Testes E2E do fluxo de criação de card",
+    "desc": "Cobertura dos fluxos: criar card pelo composer, mover entre listas, arquivar e reabrir.",
+    "closed": false,
+    "pos": 65536,
+    "due": "2026-11-30T23:59:59.999Z",
+    "dueComplete": false,
+    "start": null,
+    "idLabels": [
+      "lbl-api"
+    ],
+    "cover": {
+      "idAttachment": null,
+      "color": null,
+      "size": "normal",
+      "brightness": "light"
+    },
+    "idAttachmentCover": null,
+    "badges": {
+      "checkItems": 0,
+      "checkItemsChecked": 0,
+      "comments": 0,
+      "attachments": 0,
+      "description": true,
+      "due": "2026-11-30T23:59:59.999Z",
+      "dueComplete": false,
+      "start": null,
+      "votes": 0
+    },
+    "checklists": [],
+    "attachments": [],
+    "comments": [],
+    "dateLastActivity": "2026-11-29T16:00:00.000Z",
+    "idMembers": []
+  },
+  {
+    "id": "card-6",
+    "idShort": 6,
+    "idBoard": "board-openkanban",
+    "idList": "list-review",
+    "name": "Corrigir overflow do título no card",
+    "desc": "Títulos longos quebram o layout em resoluções menores que 360px.",
+    "closed": false,
+    "pos": 131072,
+    "due": null,
+    "dueComplete": false,
+    "start": null,
+    "idLabels": [
+      "lbl-bug"
+    ],
+    "cover": {
+      "idAttachment": null,
+      "color": null,
+      "size": "normal",
+      "brightness": "light"
+    },
+    "idAttachmentCover": null,
+    "badges": {
+      "checkItems": 0,
+      "checkItemsChecked": 0,
+      "comments": 0,
+      "attachments": 1,
+      "description": true,
+      "due": null,
+      "dueComplete": false,
+      "start": null,
+      "votes": 0
+    },
+    "checklists": [],
+    "attachments": [
+      {
+        "id": "att-6",
+        "name": "overflow-360px.png",
+        "url": "#",
+        "date": "2026-11-29T15:40:00.000Z",
+        "bytes": 112640,
+        "mimeType": "image/png",
+        "pos": 16384,
+        "edgeColor": "#FF9F1A",
+        "isUpload": true
+      }
+    ],
+    "comments": [],
+    "dateLastActivity": "2026-11-29T15:40:00.000Z",
+    "idMembers": []
+  },
+  {
+    "id": "card-7",
+    "idShort": 7,
+    "idBoard": "board-openkanban",
+    "idList": "list-done",
+    "name": "Configurar CI/CD",
+    "desc": "Pipeline de build, testes e deploy automático para o ambiente de staging.",
+    "closed": false,
+    "pos": 65536,
+    "due": "2026-11-28T23:59:59.999Z",
+    "dueComplete": true,
+    "dueCompleteListId": "list-done",
+    "start": null,
+    "idLabels": [
+      "lbl-api"
+    ],
+    "cover": {
+      "idAttachment": null,
+      "color": "green",
+      "size": "normal",
+      "brightness": "light"
+    },
+    "idAttachmentCover": null,
+    "badges": {
+      "checkItems": 4,
+      "checkItemsChecked": 4,
+      "comments": 0,
+      "attachments": 0,
+      "description": true,
+      "due": "2026-11-28T23:59:59.999Z",
+      "dueComplete": true,
+      "start": null,
+      "votes": 0
+    },
+    "checklists": [
+      {
+        "id": "chk-7",
+        "name": "Pipeline",
+        "idBoard": "board-openkanban",
+        "idCard": "card-7",
+        "pos": 16384,
+        "checkItems": [
+          {
+            "id": "chi-7-1",
+            "name": "Build no push",
+            "pos": 16384,
+            "state": "complete",
+            "due": null
+          },
+          {
+            "id": "chi-7-2",
+            "name": "Testes unitários",
+            "pos": 32768,
+            "state": "complete",
+            "due": null
+          },
+          {
+            "id": "chi-7-3",
+            "name": "Deploy automático em staging",
+            "pos": 49152,
+            "state": "complete",
+            "due": null
+          },
+          {
+            "id": "chi-7-4",
+            "name": "Notificação no Slack",
+            "pos": 65536,
+            "state": "complete",
+            "due": null
+          }
+        ]
+      }
+    ],
+    "attachments": [],
+    "comments": [],
+    "dateLastActivity": "2026-11-28T18:30:00.000Z",
+    "idMembers": []
+  },
+  {
+    "id": "card-8",
+    "idShort": 8,
+    "idBoard": "board-openkanban",
+    "idList": "list-backlog",
+    "name": "Visualização de calendário",
+    "desc": "Alternar o board para calendário (mês/semana/dia) lendo os prazos dos cards.",
+    "closed": false,
+    "pos": 65536,
+    "due": null,
+    "dueComplete": false,
+    "start": null,
+    "idLabels": [],
+    "cover": {
+      "idAttachment": null,
+      "color": null,
+      "size": "normal",
+      "brightness": "light"
+    },
+    "idAttachmentCover": null,
+    "badges": {
+      "checkItems": 0,
+      "checkItemsChecked": 0,
+      "comments": 0,
+      "attachments": 0,
+      "description": true,
+      "due": null,
+      "dueComplete": false,
+      "start": null,
+      "votes": 0
+    },
+    "checklists": [],
+    "attachments": [],
+    "comments": [],
+    "dateLastActivity": "2026-11-25T11:00:00.000Z",
+    "idMembers": []
+  },
+  {
+    "id": "card-9",
+    "idShort": 9,
+    "idBoard": "board-openkanban",
+    "idList": "list-backlog",
+    "name": "Automações estilo Butler",
+    "desc": "Painel de regras com gatilhos (card movido para lista, card concluído) e ações (definir prazo, marcar conclusão, adicionar etiqueta, mover card).",
+    "closed": false,
+    "pos": 131072,
+    "due": null,
+    "dueComplete": false,
+    "start": null,
+    "idLabels": [],
+    "cover": {
+      "idAttachment": null,
+      "color": null,
+      "size": "normal",
+      "brightness": "light"
+    },
+    "idAttachmentCover": null,
+    "badges": {
+      "checkItems": 0,
+      "checkItemsChecked": 0,
+      "comments": 0,
+      "attachments": 0,
+      "description": true,
+      "due": null,
+      "dueComplete": false,
+      "start": null,
+      "votes": 0
+    },
+    "checklists": [],
+    "attachments": [],
+    "comments": [],
+    "dateLastActivity": "2026-11-26T09:00:00.000Z",
+    "idMembers": []
+  },
+  {
+    "id": "card-10",
+    "idShort": 10,
+    "idBoard": "board-openkanban",
+    "idList": "list-backlog",
+    "name": "Espelhamento de cards",
+    "desc": "Card de demonstração com checklist, anexo e comentário.",
+    "closed": false,
+    "pos": 196608,
+    "due": null,
+    "dueComplete": false,
+    "start": null,
+    "idLabels": [],
+    "cover": {
+      "idAttachment": null,
+      "color": null,
+      "size": "normal",
+      "brightness": "light"
+    },
+    "idAttachmentCover": null,
+    "badges": {
+      "checkItems": 0,
+      "checkItemsChecked": 0,
+      "comments": 0,
+      "attachments": 0,
+      "description": true,
+      "due": null,
+      "dueComplete": false,
+      "start": null,
+      "votes": 0
+    },
+    "checklists": [],
+    "attachments": [],
+    "comments": [],
+    "dateLastActivity": "2026-11-26T09:10:00.000Z",
+    "idMembers": []
+  },
+  {
+    "id": "card-11",
+    "idShort": 11,
+    "idBoard": "board-openkanban",
+    "idList": "list-todo",
+    "name": "Timeline do produto",
+    "desc": "Visualização de linha do tempo por lista usando `start` e `due` dos cards.",
+    "closed": false,
+    "pos": 196608,
+    "due": "2026-12-12T23:59:59.999Z",
+    "dueComplete": false,
+    "start": "2026-12-01T09:00:00.000Z",
+    "idLabels": [
+      "lbl-docs"
+    ],
+    "cover": {
+      "idAttachment": null,
+      "color": null,
+      "size": "normal",
+      "brightness": "light"
+    },
+    "idAttachmentCover": null,
+    "badges": {
+      "checkItems": 0,
+      "checkItemsChecked": 0,
+      "comments": 0,
+      "attachments": 0,
+      "description": true,
+      "due": "2026-12-12T23:59:59.999Z",
+      "dueComplete": false,
+      "start": "2026-12-01T09:00:00.000Z",
+      "votes": 0
+    },
+    "checklists": [],
+    "attachments": [],
+    "comments": [],
+    "dateLastActivity": "2026-11-26T10:00:00.000Z",
+    "idMembers": []
+  }
+]

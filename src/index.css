@@ -1,0 +1,166 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222.2 84% 4.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+    --primary: 222.2 47.4% 11.2%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 222.2 84% 4.9%;
+    --radius: 0.5rem;
+  }
+}
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply font-sans text-trello-navy antialiased;
+  }
+}
+
+/* Scrollbars finos estilo Trello */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background-color: rgba(9, 30, 66, 0.2);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(9, 30, 66, 0.35);
+}
+
+.bg-trello-list ::-webkit-scrollbar-thumb {
+  background-color: rgba(9, 30, 66, 0.15);
+}
+
+/* ---------------------------------------------------------------------------
+ * react-big-calendar — tema estilo Trello (view Calendário)
+ * ------------------------------------------------------------------------- */
+.rbc-calendar {
+  font-family: inherit;
+  color: #172b4d;
+}
+
+.rbc-toolbar {
+  margin-bottom: 12px;
+}
+
+.rbc-toolbar .rbc-toolbar-label {
+  font-size: 16px;
+  font-weight: 700;
+  color: #172b4d;
+}
+
+.rbc-toolbar button {
+  color: #172b4d;
+  border: none;
+  background-color: #f1f2f4;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 10px;
+  transition: background-color 120ms;
+}
+
+.rbc-toolbar button:hover {
+  background-color: #e4e6ea;
+}
+
+.rbc-toolbar button.rbc-active {
+  background-color: #0079bf;
+  color: #fff;
+}
+
+.rbc-month-view,
+.rbc-time-view,
+.rbc-agenda-view {
+  border-radius: 10px;
+  border: 1px solid rgba(9, 30, 66, 0.13);
+  overflow: hidden;
+}
+
+.rbc-header {
+  padding: 8px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #626f86;
+  background-color: #f7f8f9;
+  border-bottom: 1px solid rgba(9, 30, 66, 0.13);
+}
+
+.rbc-month-row + .rbc-month-row {
+  border-top: 1px solid rgba(9, 30, 66, 0.13);
+}
+
+.rbc-day-bg + .rbc-day-bg {
+  border-left: 1px solid rgba(9, 30, 66, 0.13);
+}
+
+.rbc-today {
+  background-color: #e9f2ff;
+}
+
+.rbc-off-range-bg {
+  background: #f7f8f9;
+}
+
+.rbc-event,
+.rbc-event.rbc-selected {
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+}
+
+.rbc-event:focus {
+  outline: none;
+}
+
+.rbc-date-cell {
+  font-size: 13px;
+  font-weight: 600;
+  color: #44546f;
+  padding: 6px;
+}
+
+.rbc-date-cell.rbc-now {
+  color: #0079bf;
+}
+
+.rbc-agenda-view table.rbc-agenda-table tbody > tr > td {
+  padding: 6px;
+  font-size: 13px;
+}
