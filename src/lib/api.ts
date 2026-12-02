@@ -117,6 +117,31 @@ export async function listBackups(): Promise<{ backups: Array<{ name: string; cr
   return (await res.json()) as { backups: Array<{ name: string; createdAt?: string; reason?: string }> };
 }
 
+/** Evento de agenda externa (iCal/Google Agenda). */
+export interface ExternalCalEvent {
+  id: string;
+  summary: string;
+  start: string;
+  end: string;
+  allDay: boolean;
+  recurring: boolean;
+}
+
+/**
+ * Eventos de agenda externa via proxy do servidor (`GET /api/calendar/ics`).
+ * O servidor busca o iCal público, valida (anti-SSRF) e cacheia por 1h.
+ */
+export async function fetchCalendarEvents(icsUrl: string): Promise<ExternalCalEvent[]> {
+  const res = await fetch(`${BASE}/calendar/ics?url=${encodeURIComponent(icsUrl)}`);
+  const data = (await res.json().catch(() => null)) as
+    | { ok: boolean; events?: ExternalCalEvent[]; error?: string }
+    | null;
+  if (!res.ok || !data?.ok) {
+    throw new Error(data?.error ?? `GET /api/calendar/ics → ${res.status}`);
+  }
+  return data.events ?? [];
+}
+
 /** Placeholder para tipagem de Board usada no seed offline. */
 export type { Board };
 

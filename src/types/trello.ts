@@ -19,8 +19,14 @@ export interface Member {
   avatarColor: string;
   /** Líder do quadro (máx. 3): ganha uma coroa ao lado do nome/avatar. */
   isLeader?: boolean;
-  /** E-mail do membro (integração futura com Google Agenda). */
+  /** E-mail do membro (opcional; armazenado só localmente, exibido mascarado). */
   email?: string;
+  /**
+   * Link público iCal do Google Agenda do membro (formato `.ics`).
+   * Usado para sincronizar eventos com a view Calendário.
+   * Segredo pessoal: armazenado só no banco local (nunca commitado).
+   */
+  calendarUrl?: string;
 }
 
 export type BoardPermissionLevel = "private" | "public" | "organization";

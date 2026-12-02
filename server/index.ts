@@ -9,7 +9,9 @@ import cors from "cors";
 import fs from "node:fs";
 import path from "node:path";
 import { exec } from "node:child_process";
+import dns from "node:dns/promises";
 import { fileURLToPath } from "node:url";
+import ICAL from "ical.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, "data");
@@ -287,6 +289,159 @@ app.get("/api/backups", (_req, res) => {
       return { name, ...meta };
     });
   res.json({ backups: items });
+});
+
+// ---------------------------------------------------------------------------
+// Integração Google Agenda via iCal público (`GET /api/calendar/ics?url=...`)
+// ---------------------------------------------------------------------------
+
+export interface CalEventDto {
+  id: string;
+  summary: string;
+  start: string;
+  end: string;
+  allDay: boolean;
+  recurring: boolean;
+}
+
+const CAL_CACHE_TTL_MS = 60 * 60 * 1000; // 1h
+const CAL_FETCH_TIMEOUT_MS = 12_000;
+const CAL_WINDOW_DAYS = 90;
+const CAL_MAX_EVENTS = 300;
+const calCache = new Map<string, { at: number; events: CalEventDto[] }>();
+
+/** IP privado/local? (proteção SSRF). */
+function isPrivateIp(ip: string): boolean {
+  const v = ip.replace(/^\[|\]$/g, "").toLowerCase();
+  if (v === "::1" || v === "::" || v === "0.0.0.0" || v === "127.0.0.1" || v === "localhost") return true;
+  if (v.startsWith("127.")) return true;
+  if (v.startsWith("10.")) return true;
+  if (v.startsWith("192.168.")) return true;
+  if (v.startsWith("172.")) {
+    const b = Number(v.split(".")[1]);
+    if (b >= 16 && b <= 31) return true;
+  }
+  if (v.startsWith("169.254.")) return true; // link-local
+  if (v.startsWith("fe80")) return true; // IPv6 link-local
+  if (v.startsWith("fc") || v.startsWith("fd")) return true; // ULA
+  if (v === "metadata.google.internal") return true;
+  return false;
+}
+
+/** Valida URL de calendário: https-only, sem hosts locais, DNS não-privado. */
+async function safeCalendarUrl(raw: string): Promise<URL | null> {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:") return null;
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) return null;
+  if (isPrivateIp(host)) return null;
+  // Resolve o DNS e bloqueia IPs privados (anti-SSRF)
+  try {
+    const addrs = await dns.lookup(host, { all: true });
+    if (addrs.length === 0) return null;
+    if (addrs.some((a) => isPrivateIp(a.address))) return null;
+  } catch {
+    return null;
+  }
+  return u;
+}
+
+/** Converte ICS (ical.js) em eventos JSON da janela [now-1d, now+90d]. */
+function parseIcsToEvents(icsText: string): CalEventDto[] {
+  const jcal = ICAL.parse(icsText);
+  const comp = new ICAL.Component(jcal);
+  const vevents = comp.getAllSubcomponents("vevent");
+  const now = Date.now();
+  const windowStart = now - 24 * 60 * 60 * 1000;
+  const windowEnd = now + CAL_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+  const events: CalEventDto[] = [];
+
+  for (const ve of vevents) {
+    let ev: ICAL.Event;
+    try {
+      ev = new ICAL.Event(ve);
+    } catch {
+      continue;
+    }
+    if (!ev.summary || !ev.startDate) continue;
+
+    const durationMs = ev.duration ? ev.duration.toSeconds() * 1000 : 0;
+    const allDay = Boolean(ev.startDate.isDate);
+    const recurring = Boolean(ev.isRecurring());
+
+    try {
+      const iter = ev.iterator();
+      let guard = 0;
+      for (;;) {
+        guard++;
+        if (guard > 500) break;
+        const occ = iter.next();
+        if (!occ) break;
+        const start = occ.toJSDate().getTime();
+        const end = start + durationMs;
+        if (end < windowStart) {
+          if (!recurring) break;
+          continue;
+        }
+        if (start > windowEnd) break;
+        events.push({
+          id: `${ev.uid ?? ev.summary}-${start}`,
+          summary: String(ev.summary),
+          start: new Date(start).toISOString(),
+          end: new Date(end).toISOString(),
+          allDay,
+          recurring,
+        });
+        if (!recurring) break;
+      }
+    } catch {
+      // ignora evento malformado
+    }
+  }
+
+  events.sort((a, b) => a.start.localeCompare(b.start));
+  return events.slice(0, CAL_MAX_EVENTS);
+}
+
+app.get("/api/calendar/ics", async (req, res) => {
+  const rawUrl = String(req.query.url ?? "");
+  const cached = calCache.get(rawUrl);
+  if (cached && Date.now() - cached.at < CAL_CACHE_TTL_MS) {
+    res.json({ ok: true, events: cached.events, cached: true });
+    return;
+  }
+
+  const u = await safeCalendarUrl(rawUrl);
+  if (!u) {
+    res.status(400).json({ ok: false, error: "URL inválida. Use um link https público no formato iCal (.ics) do Google Agenda." });
+    return;
+  }
+
+  try {
+    const response = await fetch(u.toString(), {
+      signal: AbortSignal.timeout(CAL_FETCH_TIMEOUT_MS),
+      headers: { Accept: "text/calendar, text/plain, */*", "User-Agent": "OpenKanban/1.0" },
+    });
+    if (!response.ok) {
+      res.status(502).json({ ok: false, error: `Falha ao buscar o calendário (HTTP ${response.status}).` });
+      return;
+    }
+    const text = await response.text();
+    if (!/BEGIN:VCALENDAR/i.test(text)) {
+      res.status(502).json({ ok: false, error: "A URL não retornou um calendário iCal válido." });
+      return;
+    }
+    const events = parseIcsToEvents(text);
+    calCache.set(rawUrl, { at: Date.now(), events });
+    res.json({ ok: true, events, cached: false });
+  } catch (err) {
+    res.status(502).json({ ok: false, error: "Não foi possível acessar o calendário.", detail: String(err).slice(0, 200) });
+  }
 });
 
 // ---------------------------------------------------------------------------

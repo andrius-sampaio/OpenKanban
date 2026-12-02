@@ -1,4 +1,4 @@
-import { X, Check, Image, Archive, RotateCcw, Trash2, UserPlus, Upload, GripVertical, Download, Share2, Copy, Globe, Lock, Pencil, Eye } from "lucide-react";
+import { X, Check, Image, Archive, RotateCcw, Trash2, UserPlus, Upload, GripVertical, Download, Share2, Copy, Globe, Lock, Pencil, Eye, CalendarDays } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   DndContext,
@@ -210,8 +210,10 @@ function MembersSection() {
   const [name, setName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [emailId, setEmailId] = useState<string | null>(null);
+  const [calId, setCalId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [emailDraft, setEmailDraft] = useState("");
+  const [calDraft, setCalDraft] = useState("");
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -287,6 +289,18 @@ function MembersSection() {
                   updateMember(m.id, { email: v || undefined });
                   setEmailId(null);
                 }}
+                editingCalendar={calId === m.id}
+                calDraft={calDraft}
+                onCalDraftChange={setCalDraft}
+                onStartCalendarEdit={() => {
+                  setCalId(m.id);
+                  setCalDraft(m.calendarUrl ?? "");
+                }}
+                onCommitCalendar={() => {
+                  const v = calDraft.trim();
+                  updateMember(m.id, { calendarUrl: v || undefined });
+                  setCalId(null);
+                }}
                 onPromote={() => promote(m)}
                 onRemove={() => {
                   removeMember(m.id);
@@ -327,6 +341,11 @@ function SortableMemberRow({
   onEmailDraftChange,
   onStartEmailEdit,
   onCommitEmail,
+  editingCalendar,
+  calDraft,
+  onCalDraftChange,
+  onStartCalendarEdit,
+  onCommitCalendar,
   onPromote,
   onRemove,
 }: {
@@ -342,6 +361,11 @@ function SortableMemberRow({
   onEmailDraftChange: (v: string) => void;
   onStartEmailEdit: () => void;
   onCommitEmail: () => void;
+  editingCalendar: boolean;
+  calDraft: string;
+  onCalDraftChange: (v: string) => void;
+  onStartCalendarEdit: () => void;
+  onCommitCalendar: () => void;
   onPromote: () => void;
   onRemove: () => void;
 }) {
@@ -416,10 +440,41 @@ function SortableMemberRow({
             title={
               member.email
                 ? "E-mail salvo apenas localmente — exibido mascarado por privacidade"
-                : "Adicionar/editar e-mail (Google Agenda)"
+                : "Adicionar/editar e-mail"
             }
           >
             {member.email ? maskEmail(member.email) : "adicionar e-mail…"}
+          </button>
+        )}
+        {/* Google Agenda por membro (link público iCal) */}
+        {editingCalendar ? (
+          <input
+            autoFocus
+            type="url"
+            value={calDraft}
+            onChange={(e) => onCalDraftChange(e.target.value)}
+            onBlur={onCommitCalendar}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+              if (e.key === "Escape") onCommitCalendar();
+            }}
+            placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"
+            className="mt-0.5 h-6 w-full rounded border border-trello-blue px-1.5 text-xs outline-none"
+          />
+        ) : (
+          <button
+            onClick={onStartCalendarEdit}
+            className="mt-0.5 flex max-w-full cursor-pointer items-center gap-1 truncate text-left text-xs hover:text-trello-blue"
+            title={
+              member.calendarUrl
+                ? `Google Agenda vinculada (link iCal secreto, só local): ${member.calendarUrl.slice(0, 48)}…`
+                : "Vincular Google Agenda (link público iCal/iCalendar .ics)"
+            }
+          >
+            <CalendarDays className={cn("h-3 w-3 shrink-0", member.calendarUrl ? "text-trello-blue" : "text-trello-faint")} />
+            <span className={cn("truncate", member.calendarUrl ? "text-trello-blue" : "text-trello-faint")}>
+              {member.calendarUrl ? "Google Agenda vinculada ✓" : "vincular Google Agenda…"}
+            </span>
           </button>
         )}
       </div>
