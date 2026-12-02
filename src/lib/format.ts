@@ -61,6 +61,26 @@ export function toDateInput(iso: string | null): string {
   return `${y}-${m}-${day}`;
 }
 
+/**
+ * Mascara um e-mail para exibição (ex.: "ana.souza@gmail.com" → "an•••••@g•••••••.com").
+ * O valor completo nunca aparece na UI; só existe no banco local e no input de edição.
+ */
+export function maskEmail(email: string): string {
+  const [user, domain] = email.split("@");
+  if (!domain) return email.replace(/./g, "•");
+  const maskUser = (u: string) =>
+    u.length <= 2 ? u[0] + "•".repeat(Math.max(u.length - 1, 1)) : u.slice(0, 2) + "•".repeat(u.length - 2);
+  const domainParts = domain.split(".");
+  const maskedDomain = domainParts
+    .map((part, i) =>
+      i === domainParts.length - 1
+        ? part
+        : part[0] + "•".repeat(Math.max(part.length - 1, 1)),
+    )
+    .join(".");
+  return `${maskUser(user)}@${maskedDomain}`;
+}
+
 export function fromDateInput(input: string, endOfDayMode = true): string {
   const d = parseISO(`${input}T12:00:00`);
   if (endOfDayMode) d.setHours(23, 59, 59, 999);

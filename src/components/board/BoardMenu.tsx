@@ -22,6 +22,7 @@ import { Crown } from "@/components/ui/crown";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { maskEmail } from "@/lib/format";
 import type { Member } from "@/types/trello";
 
 const BOARD_BACKGROUNDS = [
@@ -412,9 +413,13 @@ function SortableMemberRow({
           <button
             onClick={onStartEmailEdit}
             className="block max-w-full cursor-pointer truncate text-left text-xs text-trello-faint hover:text-trello-blue"
-            title="Adicionar/editar e-mail (Google Agenda)"
+            title={
+              member.email
+                ? "E-mail salvo apenas localmente — exibido mascarado por privacidade"
+                : "Adicionar/editar e-mail (Google Agenda)"
+            }
           >
-            {member.email || "adicionar e-mail…"}
+            {member.email ? maskEmail(member.email) : "adicionar e-mail…"}
           </button>
         )}
       </div>

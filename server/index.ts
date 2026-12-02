@@ -303,7 +303,8 @@ if (fs.existsSync(DIST_DIR)) {
 }
 
 const PORT = Number(process.env.PORT ?? 3011);
-app.listen(PORT, () => {
+// Vinculado apenas a localhost: evita expor a API/dados na rede local.
+app.listen(PORT, "127.0.0.1", () => {
   const url = `http://localhost:${PORT}`;
   console.log(`[openkanban-server] ${url} (boards: ${BOARDS_DIR})`);
   if (process.env.OPEN_BROWSER === "1") {

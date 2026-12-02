@@ -5,6 +5,7 @@ import { useUiStore } from "@/store/ui-store";
 import { Avatar } from "@/components/ui/avatar";
 import { Crown } from "@/components/ui/crown";
 import { ViewSwitcher } from "@/components/views/ViewSwitcher";
+import { ThemeToggleButton } from "@/components/spaceui/theme-toggle";
 import { FilterPopover } from "./FilterPopover";
 import { PresenceAvatars } from "./PresenceAvatars";
 import {
@@ -80,6 +81,8 @@ export function BoardHeader() {
 
       <div className="flex items-center gap-1.5">
         <PresenceAvatars />
+        {/* Alternador de tema SpaceUI (claro/escuro) */}
+        <ThemeToggleButton title="Alternar tema claro/escuro" />
         <FilterPopover>
           <button
             className={cn(
