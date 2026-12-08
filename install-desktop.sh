@@ -25,6 +25,13 @@ chmod +x "$APPS_DIR/openkanban.desktop"
 printf '%s\n' "$ENTRY" > "$DESKTOP_DIR/OpenKanban.desktop"
 chmod +x "$DESKTOP_DIR/OpenKanban.desktop"
 
+# Cópia clicável dentro da própria pasta do projeto.
+printf '%s\n' "$ENTRY" > "$APP_DIR/OpenKanban.desktop"
+chmod +x "$APP_DIR/OpenKanban.desktop"
+if command -v gio >/dev/null 2>&1; then
+  gio set "$APP_DIR/OpenKanban.desktop" metadata::trusted true 2>/dev/null || true
+fi
+
 # Atualiza o cache do menu quando disponível (sem exigir sudo).
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true

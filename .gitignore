@@ -6,3 +6,6 @@ server/data
 *.tsbuildinfo
 .env
 .env.local
+
+# launcher gerado localmente (contém caminho absoluto)
+OpenKanban.desktop
