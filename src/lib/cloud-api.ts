@@ -4,6 +4,11 @@ import { supabase } from "./supabase";
 
 const ACTIVE_KEY = "openkanban:activeBoardId";
 
+let lastLocalSaveAt: string | null = null;
+export function getLastLocalSaveAt() {
+  return lastLocalSaveAt;
+}
+
 function client() {
   if (!supabase) throw new Error("Supabase não configurado.");
   return supabase;
@@ -146,38 +151,58 @@ async function upsertBoard(payload: BoardPayload, boardId?: string): Promise<Boa
   const userId = await currentUserId();
   const id = boardId ?? payload.board.id ?? `board-${uid()}`;
   const data = normalize({ ...payload, board: { ...payload.board, id } });
-  const { error } = await sb.from("boards").upsert(
-    {
-      id,
-      user_id: userId,
-      name: data.board.name?.trim() || "Sem nome",
-      desc: data.board.desc ?? "",
-      data,
-      updated_at: now(),
-    },
-    { onConflict: "id" },
-  );
-  if (error) throw error;
+  const updatedAt = now();
+  const row = {
+    name: data.board.name?.trim() || "Sem nome",
+    desc: data.board.desc ?? "",
+    data,
+    updated_at: updatedAt,
+  };
+
+  const existing = await sb.from("boards").select("user_id").eq("id", id).maybeSingle();
+  if (existing.error) throw existing.error;
+
+  if (existing.data) {
+    // Editor pode atualizar o conteúdo, mas não o dono/share (protegido por trigger).
+    const { error } = await sb.from("boards").update(row).eq("id", id);
+    if (error) throw error;
+  } else {
+    const { error } = await sb.from("boards").insert({ id, user_id: userId, ...row });
+    if (error) throw error;
+    data.board.ownerId = userId;
+    data.board.role = "owner";
+  }
+
+  lastLocalSaveAt = updatedAt;
   setActiveBoard(id);
   return data;
 }
 
 export async function fetchBoards(): Promise<{
   activeBoardId: string | null;
-  boards: Array<{ id: string; name: string; desc?: string; updatedAt?: string | null; createdAt?: string | null }>;
+  boards: Array<{ id: string; name: string; desc?: string; updatedAt?: string | null; createdAt?: string | null; ownerId?: string; role?: "owner" | "editor" | "viewer" }>;
 }> {
   const sb = client();
+  const userId = await currentUserId();
   const { data, error } = await sb
     .from("boards")
-    .select("id,name,desc,updated_at,created_at")
+    .select("id,name,desc,updated_at,created_at,user_id")
     .order("updated_at", { ascending: false });
   if (error) throw error;
+  const { data: memberships, error: mErr } = await sb
+    .from("board_members")
+    .select("board_id,role")
+    .eq("user_id", userId);
+  if (mErr) throw mErr;
+  const roleByBoard = new Map((memberships ?? []).map((m: any) => [String(m.board_id), m.role]));
   const boards = (data ?? []).map((b: any) => ({
     id: String(b.id),
     name: String(b.name ?? "Sem nome"),
     desc: String(b.desc ?? ""),
     updatedAt: b.updated_at ?? null,
     createdAt: b.created_at ?? null,
+    ownerId: String(b.user_id),
+    role: String(b.user_id) === userId ? ("owner" as const) : ((roleByBoard.get(String(b.id)) ?? "viewer") as "editor" | "viewer"),
   }));
   const stored = getActiveBoard();
   const activeBoardId = boards.some((b) => b.id === stored) ? stored : (boards[0]?.id ?? null);
@@ -187,25 +212,26 @@ export async function fetchBoards(): Promise<{
 
 export async function fetchBoard(boardId?: string): Promise<BoardPayload> {
   const sb = client();
+  const userId = await currentUserId();
   const id = boardId ?? getActiveBoard() ?? undefined;
 
-  let row: { id: string; data: BoardPayload } | null = null;
+  let row: { id: string; user_id: string; data: BoardPayload } | null = null;
 
   if (id) {
-    const { data, error } = await sb.from("boards").select("id,data").eq("id", id).maybeSingle();
+    const { data, error } = await sb.from("boards").select("id,user_id,data").eq("id", id).maybeSingle();
     if (error) throw error;
-    row = data as { id: string; data: BoardPayload } | null;
+    row = data as { id: string; user_id: string; data: BoardPayload } | null;
   }
 
   if (!row) {
     const { data, error } = await sb
       .from("boards")
-      .select("id,data")
+      .select("id,user_id,data")
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    row = data as { id: string; data: BoardPayload } | null;
+    row = data as { id: string; user_id: string; data: BoardPayload } | null;
   }
 
   if (!row) {
@@ -214,7 +240,10 @@ export async function fetchBoard(boardId?: string): Promise<BoardPayload> {
   }
 
   setActiveBoard(row.id);
-  return normalize(row.data);
+  const payload = normalize(row.data);
+  payload.board.ownerId = row.user_id;
+  payload.board.role = row.user_id === userId ? "owner" : ((await getMemberRole(row.id, userId)) ?? "viewer");
+  return payload;
 }
 
 export async function saveBoard(payload: BoardPayload, boardId?: string): Promise<{ ok: boolean }> {
@@ -322,4 +351,85 @@ export async function fetchSharedBoard(token: string): Promise<BoardPayload | nu
   if (error) throw error;
   const row = data as { data: BoardPayload } | null;
   return row?.data ? normalize(row.data) : null;
+}
+
+// ---------------------------------------------------------------------------
+// Colaboração
+// ---------------------------------------------------------------------------
+
+export type BoardRole = "editor" | "viewer";
+
+export interface BoardMemberRow {
+  boardId: string;
+  userId: string;
+  role: BoardRole;
+  email: string | null;
+  displayName: string | null;
+}
+
+export async function getMemberRole(boardId: string, userId: string): Promise<BoardRole | null> {
+  const { data, error } = await client()
+    .from("board_members")
+    .select("role")
+    .eq("board_id", boardId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as { role: BoardRole } | null)?.role ?? null;
+}
+
+export async function getBoardMembers(boardId: string): Promise<BoardMemberRow[]> {
+  const { data, error } = await client()
+    .from("board_members")
+    .select("board_id,user_id,role,email,display_name")
+    .eq("board_id", boardId)
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return (data ?? []).map((m: any) => ({
+    boardId: String(m.board_id),
+    userId: String(m.user_id),
+    role: m.role as BoardRole,
+    email: m.email ?? null,
+    displayName: m.display_name ?? null,
+  }));
+}
+
+export async function createInvite(boardId: string, role: BoardRole): Promise<string> {
+  const userId = await currentUserId();
+  const token = uid().replace(/-/g, "");
+  const { error } = await client().from("board_invites").insert({
+    token,
+    board_id: boardId,
+    role,
+    created_by: userId,
+    expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+  });
+  if (error) throw error;
+  return token;
+}
+
+export async function acceptBoardInvite(token: string): Promise<string> {
+  const { data, error } = await client().rpc("accept_board_invite", { invite_token: token });
+  if (error) throw error;
+  const boardId = String(data);
+  setActiveBoard(boardId);
+  return boardId;
+}
+
+export async function removeBoardMember(boardId: string, userId: string): Promise<void> {
+  const { error } = await client()
+    .from("board_members")
+    .delete()
+    .eq("board_id", boardId)
+    .eq("user_id", userId);
+  if (error) throw error;
+}
+
+export async function updateBoardMemberRole(boardId: string, userId: string, role: BoardRole): Promise<void> {
+  const { error } = await client()
+    .from("board_members")
+    .update({ role })
+    .eq("board_id", boardId)
+    .eq("user_id", userId);
+  if (error) throw error;
 }

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAutomationEngine } from "@/hooks/useAutomationEngine";
 import { useReminders } from "@/hooks/useReminders";
 import { useViewShortcuts } from "@/hooks/useViewShortcuts";
+import { useBoardRealtime } from "@/hooks/useBoardRealtime";
 import { useBoardStore, loadBoardIntoStore } from "@/store/board-store";
 import { useUiStore } from "@/store/ui-store";
 import { BoardHeader } from "@/components/board/BoardHeader";
@@ -18,6 +19,7 @@ import { SelectionCopyToast } from "@/components/SelectionCopyToast";
 import { LoadingScreen, ErrorScreen } from "@/components/LoadingScreen";
 import { CloudAuthGate, useCloudSession } from "@/components/CloudAuthGate";
 import { ShareView } from "@/components/ShareView";
+import { InviteAccept } from "@/components/InviteAccept";
 
 function OfflineBadge() {
   const status = useBoardStore((s) => s.status);
@@ -30,8 +32,17 @@ function OfflineBadge() {
 }
 
 export default function App() {
-  const shareToken = new URLSearchParams(window.location.search).get("share");
+  const params = new URLSearchParams(window.location.search);
+  const shareToken = params.get("share");
+  const inviteToken = params.get("invite");
   if (shareToken) return <ShareView token={shareToken} />;
+  if (inviteToken) {
+    return (
+      <CloudAuthGate>
+        <InviteAccept token={inviteToken} />
+      </CloudAuthGate>
+    );
+  }
   return <MainApp />;
 }
 
@@ -49,6 +60,7 @@ function MainApp() {
 
 function AppContent() {
   const session = useCloudSession();
+  useBoardRealtime();
 
   // React Query para a sincronização inicial; após hydrate, o Zustand é a
   // fonte de verdade da UI (atualizações otimistas), espelhando o padrão do Trello.

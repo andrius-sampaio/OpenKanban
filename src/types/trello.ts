@@ -25,6 +25,8 @@ export interface Member {
 
 export type BoardPermissionLevel = "private" | "public" | "organization";
 
+export type BoardRole = "owner" | "editor" | "viewer";
+
 export interface BoardPrefs {
   permissionLevel: BoardPermissionLevel;
   background: string; // cor de fundo do quadro (hex)
@@ -50,6 +52,10 @@ export interface Board {
   schemaVersion?: number;
   createdAt?: string;
   updatedAt?: string;
+  /** Dono do quadro (modo nuvem). */
+  ownerId?: ID;
+  /** Papel do usuário atual no quadro. */
+  role?: BoardRole;
 }
 
 // ---------------------------------------------------------------------------

@@ -11,6 +11,8 @@ export interface BoardSummary {
   desc?: string;
   updatedAt?: string | null;
   createdAt?: string | null;
+  ownerId?: string;
+  role?: "owner" | "editor" | "viewer";
   prefs?: unknown;
 }
 
@@ -145,4 +147,43 @@ export async function disableShare(boardId: string): Promise<void> {
 export async function fetchSharedBoard(token: string): Promise<BoardPayload | null> {
   if (!isCloudEnabled) return null;
   return cloud.fetchSharedBoard(token);
+}
+
+// ---------------------------------------------------------------------------
+// Colaboração (nuvem)
+// ---------------------------------------------------------------------------
+
+export type BoardRole = "editor" | "viewer";
+
+export interface BoardMemberRow {
+  boardId: string;
+  userId: string;
+  role: BoardRole;
+  email: string | null;
+  displayName: string | null;
+}
+
+export async function getBoardMembers(boardId: string): Promise<BoardMemberRow[]> {
+  if (!isCloudEnabled) return [];
+  return cloud.getBoardMembers(boardId);
+}
+
+export async function createInvite(boardId: string, role: BoardRole): Promise<string> {
+  if (!isCloudEnabled) throw new Error("Colaboração disponível apenas no modo nuvem.");
+  return cloud.createInvite(boardId, role);
+}
+
+export async function acceptBoardInvite(token: string): Promise<string> {
+  if (!isCloudEnabled) throw new Error("Convite disponível apenas no modo nuvem.");
+  return cloud.acceptBoardInvite(token);
+}
+
+export async function removeBoardMember(boardId: string, userId: string): Promise<void> {
+  if (!isCloudEnabled) return;
+  return cloud.removeBoardMember(boardId, userId);
+}
+
+export async function updateBoardMemberRole(boardId: string, userId: string, role: BoardRole): Promise<void> {
+  if (!isCloudEnabled) return;
+  return cloud.updateBoardMemberRole(boardId, userId, role);
 }

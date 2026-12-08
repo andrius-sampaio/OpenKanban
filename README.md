@@ -367,3 +367,13 @@ RLS garantem que só quadros marcados como públicos sejam acessíveis.
   uma coluna ou **excluir** (Delete).
 - Excluir = arquivar: os cards vão para **Cards arquivados** e podem ser
   restaurados em até **30 dias**.
+
+---
+
+## Colaboração em tempo real (MVP)
+
+- **Menu → Compartilhar → Convidar para editar** gera um link de convite (7 dias).
+- Quem aceitar entra como **editor** (ou visualizador) e passa a ver o quadro na lista.
+- Alterações são sincronizadas via **Supabase Realtime**; avatares indicam quem está online.
+- Dono pode mudar a permissão ou remover colaboradores.
+- Conflitos usam “última gravação vence”; para edição simultânea intensa, o próximo passo é CRDT (Yjs).

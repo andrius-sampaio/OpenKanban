@@ -1,4 +1,4 @@
-import { X, Check, Image, Archive, RotateCcw, Trash2, UserPlus, Upload, GripVertical, Download, Share2, Copy, Globe, Lock } from "lucide-react";
+import { X, Check, Image, Archive, RotateCcw, Trash2, UserPlus, Upload, GripVertical, Download, Share2, Copy, Globe, Lock, Pencil, Eye } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   DndContext,
@@ -12,7 +12,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { useBoardStore } from "@/store/board-store";
 import { useUiStore, toast } from "@/store/ui-store";
-import { downloadBoard, getShareInfo, enableShare, disableShare } from "@/lib/api";
+import { downloadBoard, getShareInfo, enableShare, disableShare, getBoardMembers, createInvite, removeBoardMember, updateBoardMemberRole, type BoardMemberRow, type BoardRole } from "@/lib/api";
 import { isCloudEnabled, supabase } from "@/lib/supabase";
 import { useCloudSession } from "@/components/CloudAuthGate";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
@@ -595,7 +595,7 @@ function BoardsSection() {
           <input type="file" accept="application/json" className="hidden" onChange={(e)=>{ const f=e.target.files?.[0]; void onImport(f); e.target.value=""; }} />
         </label>
         <button onClick={() => void onBackup()} className="rounded-md bg-black/5 px-2 py-1.5 text-xs font-medium text-trello-navy hover:bg-black/10">Backup agora</button>
-        {boards.length > 1 && <button onClick={async ()=>{ if(confirm("Excluir o quadro ativo?")) { await deleteActiveBoard(); toast.info("Quadro excluído"); } }} className="rounded-md bg-red-50 px-2 py-1.5 text-xs font-medium text-red-600 hover:bg-red-100">Excluir quadro</button>}
+        {boards.length > 1 && (!board?.role || board.role === "owner") && <button onClick={async ()=>{ if(confirm("Excluir o quadro ativo?")) { await deleteActiveBoard(); toast.info("Quadro excluído"); } }} className="rounded-md bg-red-50 px-2 py-1.5 text-xs font-medium text-red-600 hover:bg-red-100">Excluir quadro</button>}
       </div>
       {lastBackupAt && <p className="mt-2 text-[11px] text-trello-faint">Último backup: {new Date(lastBackupAt).toLocaleString()}</p>}
     </section>
@@ -631,9 +631,19 @@ function PwaSection() {
 
 function ShareSection() {
   const board = useBoardStore((s) => s.board);
+  const session = useCloudSession();
   const [info, setInfo] = useState<{ enabled: boolean; token: string | null } | null>(null);
+  const [members, setMembers] = useState<BoardMemberRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [inviteLink, setInviteLink] = useState("");
+  const [inviteRole, setInviteRole] = useState<BoardRole | null>(null);
+  const [inviteLoading, setInviteLoading] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+
+  const isOwner = Boolean(
+    board && (board.role === "owner" || (board.ownerId && session?.user.id === board.ownerId)),
+  );
 
   useEffect(() => {
     if (!board || !isCloudEnabled) return;
@@ -641,6 +651,9 @@ function ShareSection() {
     getShareInfo(board.id)
       .then((data) => { if (alive) setInfo(data); })
       .catch(() => { if (alive) setInfo({ enabled: false, token: null }); });
+    getBoardMembers(board.id)
+      .then((data) => { if (alive) setMembers(data); })
+      .catch(() => { if (alive) setMembers([]); });
     return () => { alive = false; };
   }, [board?.id]);
 
@@ -648,13 +661,12 @@ function ShareSection() {
 
   const link = info?.token ? `${window.location.origin}/?share=${info.token}` : "";
 
-  const copy = async () => {
-    if (!link) return;
+  const copyText = async (text: string, setFlag: (v: boolean) => void) => {
     try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
+      await navigator.clipboard.writeText(text);
+      setFlag(true);
       toast.success("Link copiado");
-      setTimeout(() => setCopied(false), 1500);
+      setTimeout(() => setFlag(false), 1500);
     } catch {
       toast.error("Não foi possível copiar o link");
     }
@@ -686,59 +698,214 @@ function ShareSection() {
     }
   };
 
+  const makeInvite = async (role: BoardRole) => {
+    setInviteLoading(true);
+    try {
+      const token = await createInvite(board.id, role);
+      const url = `${window.location.origin}/?invite=${token}`;
+      setInviteLink(url);
+      setInviteRole(role);
+      await navigator.clipboard.writeText(url).catch(() => undefined);
+      toast.success(`Convite de ${role === "editor" ? "editor" : "visualizador"} criado e copiado`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha ao criar convite");
+    } finally {
+      setInviteLoading(false);
+    }
+  };
+
+  const changeRole = async (userId: string, role: BoardRole) => {
+    try {
+      await updateBoardMemberRole(board.id, userId, role);
+      setMembers((list) => list.map((m) => (m.userId === userId ? { ...m, role } : m)));
+      toast.success("Permissão atualizada");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha ao atualizar permissão");
+    }
+  };
+
+  const removeMember = async (member: BoardMemberRow) => {
+    if (!confirm(`Remover ${member.displayName || member.email || "este colaborador"} do quadro?`)) return;
+    try {
+      await removeBoardMember(board.id, member.userId);
+      setMembers((list) => list.filter((m) => m.userId !== member.userId));
+      toast.info("Colaborador removido");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha ao remover colaborador");
+    }
+  };
+
   return (
     <section className="border-b border-black/10 p-3">
       <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-trello-navy">
         <Share2 className="h-4 w-4 text-trello-faint" />
         Compartilhar
       </h3>
+
       {!isCloudEnabled ? (
         <p className="rounded-md bg-black/5 px-2 py-1.5 text-[11px] text-trello-faint">
-          Disponível no modo nuvem.
+          Colaboração disponível no modo nuvem.
         </p>
-      ) : info?.enabled && link ? (
-        <div className="flex flex-col gap-2">
-          <p className="flex items-center gap-1.5 text-[11px] text-green-700">
-            <Globe className="h-3.5 w-3.5" />
-            Link público ativo — somente leitura
-          </p>
-          <div className="flex gap-1.5">
-            <input
-              readOnly
-              value={link}
-              onFocus={(e) => e.currentTarget.select()}
-              className="h-8 min-w-0 flex-1 rounded-md border border-black/10 bg-white px-2 text-[11px] text-trello-navy"
-            />
-            <button
-              onClick={() => void copy()}
-              className="flex shrink-0 items-center gap-1 rounded-md bg-trello-blue px-2 py-1.5 text-xs font-semibold text-white hover:bg-trello-blueHover"
-            >
-              <Copy className="h-3.5 w-3.5" />
-              {copied ? "Copiado" : "Copiar"}
-            </button>
-          </div>
-          <button
-            onClick={() => void disable()}
-            disabled={loading}
-            className="flex items-center gap-1 self-start rounded-md px-1 py-0.5 text-[11px] font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
-          >
-            <Lock className="h-3 w-3" />
-            Desativar link público
-          </button>
-        </div>
       ) : (
-        <div className="flex flex-col gap-1.5">
-          <p className="text-[11px] text-trello-faint">
-            Crie um link para qualquer pessoa visualizar este quadro sem editar.
-          </p>
-          <button
-            onClick={() => void enable()}
-            disabled={loading}
-            className="flex items-center justify-center gap-1.5 rounded-md bg-trello-blue px-2 py-1.5 text-xs font-semibold text-white hover:bg-trello-blueHover disabled:opacity-50"
-          >
-            <Globe className="h-3.5 w-3.5" />
-            {loading ? "Criando…" : "Criar link público"}
-          </button>
+        <div className="flex flex-col gap-3">
+          <div>
+            <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-trello-faint">
+              Colaboradores
+            </h4>
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2 rounded-md bg-black/5 px-2 py-1.5 text-xs">
+                <span className="grid h-5 w-5 place-items-center rounded-full bg-trello-blue text-[9px] font-bold text-white">
+                  {session?.user.email?.[0]?.toUpperCase() ?? "?"}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-trello-navy">
+                  {isOwner ? "Você (dono)" : "Dono do quadro"}
+                </span>
+                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+                  dono
+                </span>
+              </div>
+
+              {members.map((m) => (
+                <div key={m.userId} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-black/5">
+                  <span className="grid h-5 w-5 place-items-center rounded-full bg-trello-list text-[9px] font-bold text-trello-navy">
+                    {(m.displayName || m.email || "?")[0]?.toUpperCase()}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-trello-navy">
+                    {m.displayName || m.email || m.userId}
+                  </span>
+                  {isOwner ? (
+                    <>
+                      <select
+                        value={m.role}
+                        onChange={(e) => void changeRole(m.userId, e.target.value as BoardRole)}
+                        className="h-6 rounded border border-black/10 bg-white px-1 text-[10px] text-trello-navy"
+                        aria-label={`Permissão de ${m.displayName || m.email}`}
+                      >
+                        <option value="editor">Editor</option>
+                        <option value="viewer">Visualizador</option>
+                      </select>
+                      <button
+                        onClick={() => void removeMember(m)}
+                        className="rounded p-1 text-trello-faint hover:bg-red-50 hover:text-red-600"
+                        title="Remover colaborador"
+                        aria-label="Remover colaborador"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  ) : (
+                    <span className="rounded bg-black/5 px-1.5 py-0.5 text-[10px] text-trello-faint">
+                      {m.role === "editor" ? "editor" : "visualizador"}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {isOwner && (
+            <div className="flex flex-col gap-1.5">
+              <h4 className="text-[11px] font-semibold uppercase tracking-wide text-trello-faint">
+                Convidar para editar
+              </h4>
+              <div className="flex gap-1.5">
+                <button
+                  onClick={() => void makeInvite("editor")}
+                  disabled={inviteLoading}
+                  className="flex flex-1 items-center justify-center gap-1 rounded-md bg-trello-blue px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-trello-blueHover disabled:opacity-50"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Editor
+                </button>
+                <button
+                  onClick={() => void makeInvite("viewer")}
+                  disabled={inviteLoading}
+                  className="flex flex-1 items-center justify-center gap-1 rounded-md bg-black/5 px-2 py-1.5 text-[11px] font-semibold text-trello-navy hover:bg-black/10 disabled:opacity-50"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  Visualizador
+                </button>
+              </div>
+              {inviteLink && (
+                <div className="flex gap-1.5">
+                  <input
+                    readOnly
+                    value={inviteLink}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="h-8 min-w-0 flex-1 rounded-md border border-black/10 bg-white px-2 text-[11px] text-trello-navy"
+                  />
+                  <button
+                    onClick={() => void copyText(inviteLink, setCopiedInvite)}
+                    className="flex shrink-0 items-center gap-1 rounded-md bg-trello-blue px-2 py-1.5 text-xs font-semibold text-white hover:bg-trello-blueHover"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    {copiedInvite ? "Copiado" : "Copiar"}
+                  </button>
+                </div>
+              )}
+              {inviteLink && inviteRole && (
+                <p className="text-[10px] text-trello-faint">
+                  Convite de {inviteRole === "editor" ? "editor" : "visualizador"} — válido por 7 dias.
+                </p>
+              )}
+            </div>
+          )}
+
+          <div>
+            <h4 className="mb-1 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-trello-faint">
+              <Globe className="h-3 w-3" />
+              Link público (somente leitura)
+            </h4>
+            {!isOwner ? (
+              <p className="rounded-md bg-black/5 px-2 py-1.5 text-[11px] text-trello-faint">
+                Apenas o dono pode gerenciar o link público.
+              </p>
+            ) : info?.enabled && link ? (
+              <div className="flex flex-col gap-2">
+                <p className="flex items-center gap-1.5 text-[11px] text-green-700">
+                  <Globe className="h-3.5 w-3.5" />
+                  Link público ativo
+                </p>
+                <div className="flex gap-1.5">
+                  <input
+                    readOnly
+                    value={link}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="h-8 min-w-0 flex-1 rounded-md border border-black/10 bg-white px-2 text-[11px] text-trello-navy"
+                  />
+                  <button
+                    onClick={() => void copyText(link, setCopied)}
+                    className="flex shrink-0 items-center gap-1 rounded-md bg-trello-blue px-2 py-1.5 text-xs font-semibold text-white hover:bg-trello-blueHover"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    {copied ? "Copiado" : "Copiar"}
+                  </button>
+                </div>
+                <button
+                  onClick={() => void disable()}
+                  disabled={loading}
+                  className="flex items-center gap-1 self-start rounded-md px-1 py-0.5 text-[11px] font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                >
+                  <Lock className="h-3 w-3" />
+                  Desativar link público
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                <p className="text-[11px] text-trello-faint">
+                  Crie um link para qualquer pessoa visualizar este quadro sem editar.
+                </p>
+                <button
+                  onClick={() => void enable()}
+                  disabled={loading}
+                  className="flex items-center justify-center gap-1.5 rounded-md bg-trello-blue px-2 py-1.5 text-xs font-semibold text-white hover:bg-trello-blueHover disabled:opacity-50"
+                >
+                  <Globe className="h-3.5 w-3.5" />
+                  {loading ? "Criando…" : "Criar link público"}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </section>

@@ -70,7 +70,7 @@ function CloudLogin() {
     setError(null);
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
-      options: { emailRedirectTo: window.location.origin },
+      options: { emailRedirectTo: window.location.href },
     });
     setLoading(false);
     if (error) setError(error.message);

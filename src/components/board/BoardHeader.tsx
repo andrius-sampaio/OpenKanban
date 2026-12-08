@@ -6,6 +6,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Crown } from "@/components/ui/crown";
 import { ViewSwitcher } from "@/components/views/ViewSwitcher";
 import { FilterPopover } from "./FilterPopover";
+import { PresenceAvatars } from "./PresenceAvatars";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -78,6 +79,7 @@ export function BoardHeader() {
       </div>
 
       <div className="flex items-center gap-1.5">
+        <PresenceAvatars />
         <FilterPopover>
           <button
             className={cn(
