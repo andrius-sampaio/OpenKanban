@@ -117,3 +117,32 @@ export async function listBackups(): Promise<{ backups: Array<{ name: string; cr
 
 /** Placeholder para tipagem de Board usada no seed offline. */
 export type { Board };
+
+// ---------------------------------------------------------------------------
+// Compartilhamento público (somente leitura)
+// ---------------------------------------------------------------------------
+
+export interface ShareInfo {
+  enabled: boolean;
+  token: string | null;
+}
+
+export async function getShareInfo(boardId: string): Promise<ShareInfo> {
+  if (isCloudEnabled) return cloud.getShareInfo(boardId);
+  return { enabled: false, token: null };
+}
+
+export async function enableShare(boardId: string): Promise<ShareInfo> {
+  if (!isCloudEnabled) throw new Error("Compartilhamento público disponível apenas no modo nuvem.");
+  return cloud.enableShare(boardId);
+}
+
+export async function disableShare(boardId: string): Promise<void> {
+  if (!isCloudEnabled) return;
+  return cloud.disableShare(boardId);
+}
+
+export async function fetchSharedBoard(token: string): Promise<BoardPayload | null> {
+  if (!isCloudEnabled) return null;
+  return cloud.fetchSharedBoard(token);
+}

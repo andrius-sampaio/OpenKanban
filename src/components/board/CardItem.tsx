@@ -1,7 +1,7 @@
 import { CSS } from "@dnd-kit/utilities";
 import { useSortable } from "@dnd-kit/sortable";
 import { useEffect, useState } from "react";
-import { AlignLeft, Clock, ListChecks, Paperclip, MessageSquare } from "lucide-react";
+import { AlignLeft, Check, Clock, ListChecks, Paperclip, MessageSquare } from "lucide-react";
 import { useBoardStore } from "@/store/board-store";
 import { useUiStore } from "@/store/ui-store";
 import { formatDueShort, formatStalledSince } from "@/lib/format";
@@ -161,9 +161,12 @@ export function CardItem({
   sortDisabled?: boolean;
 }) {
   const openCard = useUiStore((s) => s.openCard);
+  const selectedCardIds = useUiStore((s) => s.selectedCardIds);
+  const toggleCardSelection = useUiStore((s) => s.toggleCardSelection);
   const labels = useBoardStore((s) => s.board?.labels ?? []);
   const members = useBoardStore((s) => s.board?.members ?? []);
   const filtersActive = useUiStore((s) => s.labelFilter.length > 0 || s.search !== "");
+  const isSelected = !overlay && selectedCardIds.includes(card.id);
   const {
     attributes,
     listeners,
@@ -190,15 +193,32 @@ export function CardItem({
       <div
         {...attributes}
         {...listeners}
-        onClick={() => !overlay && openCard(card.id)}
+        onClick={(e) => {
+          if (overlay) return;
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleCardSelection(card.id);
+            return;
+          }
+          openCard(card.id);
+        }}
         className={cn(
           "group relative cursor-pointer rounded-lg border border-trello-border/60 border-b-2 border-b-black/10 bg-trello-surface shadow-card transition-all duration-150 hover:-translate-y-0.5 hover:shadow-card-hover",
           "before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:rounded-t-lg before:bg-white/80",
+          isSelected && "border-trello-blue ring-2 ring-trello-blue ring-offset-1",
           overlay && "cursor-grabbing shadow-card-hover -translate-y-1 scale-[1.02]",
           isDragging && "opacity-40",
         )}
         style={fullCover && coverValue ? { ...coverStyle(coverValue), borderBottomColor: "rgba(0,0,0,0.2)" } : undefined}
       >
+        {/* Seleção múltipla */}
+        {isSelected && (
+          <span className="absolute -left-1.5 -top-1.5 z-10 grid h-5 w-5 place-items-center rounded-full bg-trello-blue text-white shadow">
+            <Check className="h-3 w-3" strokeWidth={3} />
+          </span>
+        )}
+
         {/* Atalhos rápidos (canto superior direito) */}
         {!overlay && <CardQuickActions card={card} />}
 

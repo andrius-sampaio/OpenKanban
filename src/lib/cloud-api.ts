@@ -272,3 +272,54 @@ export async function listBackups(): Promise<{ backups: Array<{ name: string; cr
     backups: (data ?? []).map((b: any) => ({ name: String(b.id), createdAt: b.created_at, reason: "manual" })),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Compartilhamento público (somente leitura)
+// ---------------------------------------------------------------------------
+
+export interface ShareInfo {
+  enabled: boolean;
+  token: string | null;
+}
+
+function makeShareToken() {
+  return uid().replace(/-/g, "");
+}
+
+export async function getShareInfo(boardId: string): Promise<ShareInfo> {
+  const { data, error } = await client()
+    .from("boards")
+    .select("share_token,is_public")
+    .eq("id", boardId)
+    .maybeSingle();
+  if (error) throw error;
+  const row = data as { share_token: string | null; is_public: boolean } | null;
+  return { enabled: Boolean(row?.is_public && row.share_token), token: row?.share_token ?? null };
+}
+
+export async function enableShare(boardId: string): Promise<ShareInfo> {
+  const token = makeShareToken();
+  const { error } = await client()
+    .from("boards")
+    .update({ share_token: token, is_public: true })
+    .eq("id", boardId);
+  if (error) throw error;
+  return { enabled: true, token };
+}
+
+export async function disableShare(boardId: string): Promise<void> {
+  const { error } = await client().from("boards").update({ is_public: false }).eq("id", boardId);
+  if (error) throw error;
+}
+
+export async function fetchSharedBoard(token: string): Promise<BoardPayload | null> {
+  const { data, error } = await client()
+    .from("boards")
+    .select("data")
+    .eq("share_token", token)
+    .eq("is_public", true)
+    .maybeSingle();
+  if (error) throw error;
+  const row = data as { data: BoardPayload } | null;
+  return row?.data ? normalize(row.data) : null;
+}

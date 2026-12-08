@@ -9,6 +9,8 @@ create table if not exists public.boards (
   name text not null default 'Sem nome',
   "desc" text not null default '',
   data jsonb not null,
+  share_token text unique,
+  is_public boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -22,6 +24,11 @@ create policy "boards_owner_all" on public.boards
   for all
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+drop policy if exists "boards_public_read" on public.boards;
+create policy "boards_public_read" on public.boards
+  for select
+  using (is_public = true);
 
 create table if not exists public.board_backups (
   id uuid primary key default gen_random_uuid(),

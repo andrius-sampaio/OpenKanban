@@ -1,5 +1,5 @@
-import { X, Check, Image, Archive, RotateCcw, Trash2, UserPlus, Upload, GripVertical, Download } from "lucide-react";
-import { useState } from "react";
+import { X, Check, Image, Archive, RotateCcw, Trash2, UserPlus, Upload, GripVertical, Download, Share2, Copy, Globe, Lock } from "lucide-react";
+import { useEffect, useState } from "react";
 import {
   DndContext,
   PointerSensor,
@@ -12,7 +12,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { useBoardStore } from "@/store/board-store";
 import { useUiStore, toast } from "@/store/ui-store";
-import { downloadBoard } from "@/lib/api";
+import { downloadBoard, getShareInfo, enableShare, disableShare } from "@/lib/api";
 import { isCloudEnabled, supabase } from "@/lib/supabase";
 import { useCloudSession } from "@/components/CloudAuthGate";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
@@ -99,6 +99,8 @@ export function BoardMenu() {
 
           {/* Quadros / backup */}
           <BoardsSection />
+
+          <ShareSection />
 
           <PwaSection />
 
@@ -622,6 +624,122 @@ function PwaSection() {
         <p className="rounded-md bg-black/5 px-2 py-1.5 text-[11px] text-trello-faint">
           No navegador (Chrome/Edge), use o menu → <strong>Instalar OpenKanban</strong>. No celular, “Adicionar à tela inicial”.
         </p>
+      )}
+    </section>
+  );
+}
+
+function ShareSection() {
+  const board = useBoardStore((s) => s.board);
+  const [info, setInfo] = useState<{ enabled: boolean; token: string | null } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!board || !isCloudEnabled) return;
+    let alive = true;
+    getShareInfo(board.id)
+      .then((data) => { if (alive) setInfo(data); })
+      .catch(() => { if (alive) setInfo({ enabled: false, token: null }); });
+    return () => { alive = false; };
+  }, [board?.id]);
+
+  if (!board) return null;
+
+  const link = info?.token ? `${window.location.origin}/?share=${info.token}` : "";
+
+  const copy = async () => {
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      toast.success("Link copiado");
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      toast.error("Não foi possível copiar o link");
+    }
+  };
+
+  const enable = async () => {
+    setLoading(true);
+    try {
+      const next = await enableShare(board.id);
+      setInfo(next);
+      toast.success("Link público criado");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha ao criar link");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const disable = async () => {
+    setLoading(true);
+    try {
+      await disableShare(board.id);
+      setInfo((s) => (s ? { ...s, enabled: false } : s));
+      toast.info("Link público desativado");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha ao desativar link");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <section className="border-b border-black/10 p-3">
+      <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-trello-navy">
+        <Share2 className="h-4 w-4 text-trello-faint" />
+        Compartilhar
+      </h3>
+      {!isCloudEnabled ? (
+        <p className="rounded-md bg-black/5 px-2 py-1.5 text-[11px] text-trello-faint">
+          Disponível no modo nuvem.
+        </p>
+      ) : info?.enabled && link ? (
+        <div className="flex flex-col gap-2">
+          <p className="flex items-center gap-1.5 text-[11px] text-green-700">
+            <Globe className="h-3.5 w-3.5" />
+            Link público ativo — somente leitura
+          </p>
+          <div className="flex gap-1.5">
+            <input
+              readOnly
+              value={link}
+              onFocus={(e) => e.currentTarget.select()}
+              className="h-8 min-w-0 flex-1 rounded-md border border-black/10 bg-white px-2 text-[11px] text-trello-navy"
+            />
+            <button
+              onClick={() => void copy()}
+              className="flex shrink-0 items-center gap-1 rounded-md bg-trello-blue px-2 py-1.5 text-xs font-semibold text-white hover:bg-trello-blueHover"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              {copied ? "Copiado" : "Copiar"}
+            </button>
+          </div>
+          <button
+            onClick={() => void disable()}
+            disabled={loading}
+            className="flex items-center gap-1 self-start rounded-md px-1 py-0.5 text-[11px] font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+          >
+            <Lock className="h-3 w-3" />
+            Desativar link público
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-[11px] text-trello-faint">
+            Crie um link para qualquer pessoa visualizar este quadro sem editar.
+          </p>
+          <button
+            onClick={() => void enable()}
+            disabled={loading}
+            className="flex items-center justify-center gap-1.5 rounded-md bg-trello-blue px-2 py-1.5 text-xs font-semibold text-white hover:bg-trello-blueHover disabled:opacity-50"
+          >
+            <Globe className="h-3.5 w-3.5" />
+            {loading ? "Criando…" : "Criar link público"}
+          </button>
+        </div>
       )}
     </section>
   );

@@ -16,6 +16,7 @@ interface UIState {
   menuOpen: boolean;
   labelFilter: ID[];
   search: string;
+  selectedCardIds: ID[];
   toasts: Toast[];
 
   setView: (view: ViewKind) => void;
@@ -24,6 +25,8 @@ interface UIState {
   toggleLabelFilter: (labelId: ID) => void;
   clearFilters: () => void;
   setSearch: (q: string) => void;
+  toggleCardSelection: (cardId: ID) => void;
+  clearCardSelection: () => void;
   pushToast: (kind: Toast["kind"], message: string) => void;
   dismissToast: (id: string) => void;
 }
@@ -34,6 +37,7 @@ export const useUiStore = create<UIState>()((set, get) => ({
   menuOpen: false,
   labelFilter: [],
   search: "",
+  selectedCardIds: [],
   toasts: [],
 
   setView: (view) => set({ view }),
@@ -49,6 +53,15 @@ export const useUiStore = create<UIState>()((set, get) => ({
   },
   clearFilters: () => set({ labelFilter: [], search: "" }),
   setSearch: (search) => set({ search }),
+  toggleCardSelection: (cardId) => {
+    const current = get().selectedCardIds;
+    set({
+      selectedCardIds: current.includes(cardId)
+        ? current.filter((id) => id !== cardId)
+        : [...current, cardId],
+    });
+  },
+  clearCardSelection: () => set({ selectedCardIds: [] }),
   pushToast: (kind, message) => {
     const toast: Toast = { id: uid(), kind, message };
     set((s) => ({ toasts: [...s.toasts, toast].slice(-4) }));

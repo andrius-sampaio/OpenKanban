@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -13,11 +13,13 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy } from "@dnd-kit/sortable";
 import { useBoardStore, orderedCards } from "@/store/board-store";
+import { useUiStore } from "@/store/ui-store";
 import { sortByPos } from "@/lib/position";
 import { burstConfettiOnCard } from "@/lib/confetti";
 import { ListColumn } from "./ListColumn";
 import { CardItem } from "./CardItem";
 import { ListComposer } from "./ListComposer";
+import { SelectionBar } from "./SelectionBar";
 
 /**
  * Tela do quadro Kanban.
@@ -33,6 +35,8 @@ export function BoardView() {
   const cards = useBoardStore((s) => s.cards);
   const moveCard = useBoardStore((s) => s.moveCard);
   const moveList = useBoardStore((s) => s.moveList);
+  const boardId = useBoardStore((s) => s.board?.id);
+  const clearSelection = useUiStore((s) => s.clearCardSelection);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [activeListId, setActiveListId] = useState<string | null>(null);
   const lastOverListRef = useRef<string | null>(null);
@@ -40,6 +44,11 @@ export function BoardView() {
   const orderedLists = useMemo(() => sortByPos(lists.filter((l) => !l.closed)), [lists]);
   const activeCard = activeId ? cards.find((c) => c.id === activeId) : null;
   const activeList = activeListId ? orderedLists.find((l) => l.id === activeListId) : null;
+
+  useEffect(() => {
+    clearSelection();
+    return () => clearSelection();
+  }, [boardId, clearSelection]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -156,6 +165,7 @@ export function BoardView() {
           )}
         </div>
       </SortableContext>
+      <SelectionBar />
       <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.2,0,0,1)" }}>
         {activeCard ? (
           <div className="w-[272px] rotate-[3deg]">

@@ -350,3 +350,20 @@ Os secrets necessários já estão configurados no repositório:
 No painel da Vercel → projeto **openkanban** → **Settings → Domains**, adicione
 o domínio e configure o DNS indicado. Depois inclua a URL do domínio em
 Supabase → Authentication → URL Configuration (Site URL e Redirect URLs).
+
+---
+
+## Compartilhar quadro (somente leitura)
+
+No menu do quadro → **Compartilhar** → **Criar link público**.
+Qualquer pessoa com o link pode visualizar o quadro sem editar; o dono pode
+desativar o link a qualquer momento. O link usa um token aleatório e as políticas
+RLS garantem que só quadros marcados como públicos sejam acessíveis.
+
+## Seleção múltipla de cards
+
+- **Ctrl + clique** (ou **Cmd + clique** no macOS) seleciona/desmarca cards.
+- Com cards selecionados aparece uma barra flutuante para **mover** todos para
+  uma coluna ou **excluir** (Delete).
+- Excluir = arquivar: os cards vão para **Cards arquivados** e podem ser
+  restaurados em até **30 dias**.

@@ -75,8 +75,10 @@ interface BoardState {
   updateCard: (id: ID, patch: Partial<Card>) => void;
   moveCard: (id: ID, destListId: ID, destIndex: number) => void;
   moveCardToEnd: (id: ID, destListId: ID) => void;
+  moveCards: (ids: ID[], destListId: ID) => void;
   recalcBacklogPriorities: () => void;
   archiveCard: (id: ID) => void;
+  archiveCards: (ids: ID[]) => void;
   restoreCard: (id: ID) => void;
   deleteCardPermanently: (id: ID) => void;
   duplicateCard: (id: ID) => void;
@@ -551,6 +553,14 @@ export const useBoardStore = create<BoardState>()((set, get) => {
       get().moveCard(id, destListId, index);
     },
 
+    moveCards: (ids, destListId) => {
+      for (const id of ids) {
+        const { cards } = get();
+        const destCards = orderedCards(cards, destListId).filter((c) => c.id !== id);
+        get().moveCard(id, destListId, destCards.length);
+      }
+    },
+
     /** Recalcula P1..Pn dos cards do Backlog (primeira lista aberta) pela ordem. */
     recalcBacklogPriorities: () => {
       const { lists, cards } = get();
@@ -579,6 +589,16 @@ export const useBoardStore = create<BoardState>()((set, get) => {
         mapCard(cards, id, (c) =>
           touch({ ...c, closed: true, archivedAt: new Date().toISOString() }),
         ),
+      );
+      get().recalcBacklogPriorities();
+    },
+
+    archiveCards: (ids) => {
+      const set = new Set(ids);
+      if (set.size === 0) return;
+      const archivedAt = new Date().toISOString();
+      patchCards((cards) =>
+        cards.map((c) => (set.has(c.id) ? touch({ ...c, closed: true, archivedAt }) : c)),
       );
       get().recalcBacklogPriorities();
     },

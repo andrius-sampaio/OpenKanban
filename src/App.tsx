@@ -17,6 +17,7 @@ import { Toaster } from "@/components/ui/toast";
 import { SelectionCopyToast } from "@/components/SelectionCopyToast";
 import { LoadingScreen, ErrorScreen } from "@/components/LoadingScreen";
 import { CloudAuthGate, useCloudSession } from "@/components/CloudAuthGate";
+import { ShareView } from "@/components/ShareView";
 
 function OfflineBadge() {
   const status = useBoardStore((s) => s.status);
@@ -29,6 +30,12 @@ function OfflineBadge() {
 }
 
 export default function App() {
+  const shareToken = new URLSearchParams(window.location.search).get("share");
+  if (shareToken) return <ShareView token={shareToken} />;
+  return <MainApp />;
+}
+
+function MainApp() {
   useAutomationEngine();
   useReminders();
   useViewShortcuts();
