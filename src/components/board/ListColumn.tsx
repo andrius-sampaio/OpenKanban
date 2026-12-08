@@ -18,7 +18,7 @@ import {
 import { cn } from "@/lib/cn";
 import type { Card, List } from "@/types/trello";
 
-export function ListColumn({ list }: { list: List }) {
+export function ListColumn({ list, readOnly = false }: { list: List; readOnly?: boolean }) {
   const renameList = useBoardStore((s) => s.renameList);
   const deleteList = useBoardStore((s) => s.deleteList);
   const lists = useBoardStore((s) => s.lists);
@@ -40,6 +40,7 @@ export function ListColumn({ list }: { list: List }) {
   } = useSortable({
     id: list.id,
     data: { type: "list", list },
+    disabled: readOnly,
   });
 
   // Coluna de concluído = última lista aberta do quadro.
@@ -88,7 +89,7 @@ export function ListColumn({ list }: { list: List }) {
       <header
         {...attributes}
         {...listeners}
-        className="flex cursor-grab touch-none items-start gap-1 px-2 pb-0.5 pt-2 active:cursor-grabbing"
+        className={cn("flex touch-none items-start gap-1 px-2 pb-0.5 pt-2", readOnly ? "cursor-default" : "cursor-grab active:cursor-grabbing")}
         data-testid="list-header"
         title="Arraste para reordenar colunas"
       >
@@ -110,15 +111,15 @@ export function ListColumn({ list }: { list: List }) {
         ) : (
           <h2
             data-testid="list-name"
-            onClick={() => setEditing(true)}
+            onClick={() => !readOnly && setEditing(true)}
             className="flex-1 cursor-pointer select-none truncate rounded-md px-2 py-1 text-sm font-semibold text-trello-navy hover:bg-black/5"
-            title="Clique para renomear"
+            title={readOnly ? undefined : "Clique para renomear"}
           >
             {list.name}
             <span className="ml-1.5 text-trello-faint">{listCards.length}</span>
           </h2>
         )}
-        <DropdownMenu>
+        {!readOnly && <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               className="grid h-7 w-7 place-items-center rounded-md text-trello-muted hover:bg-black/10"
@@ -136,7 +137,7 @@ export function ListColumn({ list }: { list: List }) {
               Excluir lista
             </DropdownMenuItem>
           </DropdownMenuContent>
-        </DropdownMenu>
+        </DropdownMenu>}
       </header>
 
       {/* Cards — testid espelhando list-cards do Trello */}
@@ -151,7 +152,7 @@ export function ListColumn({ list }: { list: List }) {
                   </span>
                   <ol className="flex flex-col gap-2">
                     {group.cards.map((card) => (
-                      <CardItem key={card.id} card={card} />
+                      <CardItem key={card.id} card={card} readOnly={readOnly} />
                     ))}
                   </ol>
                 </div>
@@ -160,7 +161,7 @@ export function ListColumn({ list }: { list: List }) {
           ) : (
             <ol data-testid="list-cards" className="flex flex-col gap-2">
               {listCards.map((card) => (
-                <CardItem key={card.id} card={card} />
+                <CardItem key={card.id} card={card} readOnly={readOnly} />
               ))}
             </ol>
           )}
@@ -168,9 +169,11 @@ export function ListColumn({ list }: { list: List }) {
         </SortableContext>
       </div>
 
-      <div className="p-2 pt-0">
-        <CardComposer listId={list.id} />
-      </div>
+      {!readOnly && (
+        <div className="p-2 pt-0">
+          <CardComposer listId={list.id} />
+        </div>
+      )}
     </section>
   );
 }

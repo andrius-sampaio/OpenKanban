@@ -36,6 +36,8 @@ export function BoardView() {
   const moveCard = useBoardStore((s) => s.moveCard);
   const moveList = useBoardStore((s) => s.moveList);
   const boardId = useBoardStore((s) => s.board?.id);
+  const role = useBoardStore((s) => s.board?.role);
+  const readOnly = role === "viewer";
   const clearSelection = useUiStore((s) => s.clearCardSelection);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [activeListId, setActiveListId] = useState<string | null>(null);
@@ -151,18 +153,25 @@ export function BoardView() {
         items={orderedLists.map((l) => l.id)}
         strategy={horizontalListSortingStrategy}
       >
-        <div className="flex h-full items-start gap-3 overflow-x-auto overflow-y-hidden px-3 pb-3 pt-2">
+        <div className="flex h-full flex-col gap-2 overflow-hidden px-3 pb-3 pt-2">
+          {readOnly && (
+            <div className="rounded-md bg-amber-400/95 px-3 py-1.5 text-xs font-semibold text-amber-950">
+              Somente leitura — você pode visualizar, mas não editar este quadro.
+            </div>
+          )}
+          <div className="flex min-h-0 flex-1 items-start gap-3 overflow-x-auto overflow-y-hidden">
           {orderedLists.map((list) => (
-            <ListColumn key={list.id} list={list} />
+            <ListColumn key={list.id} list={list} readOnly={readOnly} />
           ))}
-          <ListComposer />
-          {!hasCards && (
+          {!readOnly && <ListComposer />}
+          {!hasCards && !readOnly && (
             <div className="w-[280px] shrink-0 rounded-xl border border-dashed border-white/40 bg-white/15 p-4 text-white backdrop-blur-sm">
               <p className="text-sm font-semibold">Comece por aqui</p>
               <p className="mt-1 text-xs text-white/85">Crie um card na primeira lista, ou abra o Menu para criar/importar quadros e usar templates.</p>
               <p className="mt-2 text-[11px] text-white/75">Dica: use a view Fluxo para ligar cards em sequência e a view Hoje para foco diário.</p>
             </div>
           )}
+          </div>
         </div>
       </SortableContext>
       <SelectionBar />

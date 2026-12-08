@@ -374,6 +374,6 @@ RLS garantem que só quadros marcados como públicos sejam acessíveis.
 
 - **Menu → Compartilhar → Convidar para editar** gera um link de convite (7 dias).
 - Quem aceitar entra como **editor** (ou visualizador) e passa a ver o quadro na lista.
-- Alterações são sincronizadas via **Supabase Realtime**; avatares indicam quem está online.
+- Alterações são sincronizadas via **Supabase Realtime + Yjs (CRDT)**; avatares indicam quem está online.
 - Dono pode mudar a permissão ou remover colaboradores.
-- Conflitos usam “última gravação vence”; para edição simultânea intensa, o próximo passo é CRDT (Yjs).
+- Edições concorrentes em campos/cards diferentes se combinam; o snapshot JSON é persistido com debounce.

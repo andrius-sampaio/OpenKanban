@@ -40,6 +40,7 @@ export function CardModal() {
   const cards = useBoardStore((s) => s.cards);
   const lists = useBoardStore((s) => s.lists);
   const labels = useBoardStore((s) => s.board?.labels ?? []);
+  const readOnly = useBoardStore((s) => s.board?.role === "viewer");
 
   const card = useMemo(
     () => cards.find((c) => c.id === openCardId) ?? null,
@@ -63,6 +64,12 @@ export function CardModal() {
             )}
 
             <DialogCloseButton onClose={() => openCard(null)} />
+
+            {readOnly && (
+              <div className="mx-4 mt-3 rounded-md bg-amber-100 px-3 py-1.5 text-xs font-medium text-amber-900">
+                Somente leitura — alterações não serão salvas.
+              </div>
+            )}
 
             {/* Header do card back */}
             <div data-testid="card-back-header" className="flex shrink-0 flex-col gap-1 px-4 pt-3">

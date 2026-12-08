@@ -155,10 +155,12 @@ export function CardItem({
   card,
   overlay = false,
   sortDisabled = false,
+  readOnly = false,
 }: {
   card: Card;
   overlay?: boolean;
   sortDisabled?: boolean;
+  readOnly?: boolean;
 }) {
   const openCard = useUiStore((s) => s.openCard);
   const selectedCardIds = useUiStore((s) => s.selectedCardIds);
@@ -177,7 +179,7 @@ export function CardItem({
   } = useSortable({
     id: card.id,
     data: { type: "card", card },
-    disabled: filtersActive || sortDisabled,
+    disabled: filtersActive || sortDisabled || readOnly,
   });
 
   const coverValue = card.cover.color ? (COVER_COLORS[card.cover.color] ?? null) : null;
@@ -220,7 +222,7 @@ export function CardItem({
         )}
 
         {/* Atalhos rápidos (canto superior direito) */}
-        {!overlay && <CardQuickActions card={card} />}
+        {!overlay && !readOnly && <CardQuickActions card={card} />}
 
         {/* Capa (cover) — normal: faixa colorida/gradiente; full: fundo inteiro */}
         {coverValue && !fullCover && (
