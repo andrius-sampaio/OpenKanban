@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "start": "bash ./start.sh",
     "desktop:install": "bash ./install-desktop.sh",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "deploy": "npm run build && node scripts/deploy-vercel.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

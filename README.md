@@ -328,3 +328,25 @@ npm run icons
 
 Sem as variáveis, o deploy fica em modo local (e o `/api` não existe na Vercel);
 com elas, o app abre a tela de login e usa a nuvem.
+
+---
+
+## Deploy (Vercel)
+
+### Manual (do seu computador)
+```bash
+npm run deploy
+```
+Isso compila o app e envia o `dist/` para a Vercel usando o token salvo em
+`~/.config/openkanban/vercel-token` (e a config em `~/.config/openkanban/vercel.json`).
+
+### Automático (GitHub Actions)
+O workflow `.github/workflows/deploy.yml` publica na Vercel a cada push na `main`.
+Os secrets necessários já estão configurados no repositório:
+`VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT`,
+`VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
+
+### Domínio personalizado
+No painel da Vercel → projeto **openkanban** → **Settings → Domains**, adicione
+o domínio e configure o DNS indicado. Depois inclua a URL do domínio em
+Supabase → Authentication → URL Configuration (Site URL e Redirect URLs).
