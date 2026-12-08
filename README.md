@@ -273,3 +273,24 @@ O app exibirá a tela de login por link mágico (e-mail).
 ### Segurança
 - A `anon key` é pública por design; a proteção real vem das políticas RLS.
 - Para dados sensíveis, configure e-mail confirmado e, se necessário, MFA no Supabase.
+
+---
+
+## Instalador com ícone (recomendado para leigos)
+
+Na pasta do projeto existe o ícone **"Instalar OpenKanban"** (`Instalar OpenKanban.desktop`),
+com um ícone SVG próprio (`public/install.svg`).
+
+1. Dê dois cliques em **Instalar OpenKanban** (na Área de Trabalho ou no menu de aplicativos).
+2. O instalador:
+   - instala as dependências;
+   - compila o app;
+   - cria o executável `OpenKanban` na pasta do projeto;
+   - cria os atalhos com o ícone `public/kanban.svg` no menu e na Área de Trabalho;
+   - cria o comando `openkanban` em `~/bin`.
+3. Depois, abra pelo ícone **OpenKanban** ou pelo comando `openkanban`.
+
+> Se o duplo clique em um arquivo `.desktop` não fizer nada no gerenciador de arquivos,
+> abra o **menu de aplicativos** (tecla Super), procure por **OpenKanban** (ou
+> **Instalar OpenKanban**) e clique por lá. Isso contorna a restrição de segurança
+> do Nautilus para arquivos `.desktop` dentro de pastas.
