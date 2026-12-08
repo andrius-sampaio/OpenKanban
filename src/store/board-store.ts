@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { fetchBoard, saveBoard, fetchBoards, createBoard as apiCreateBoard, activateBoard, deleteBoard as apiDeleteBoard, importBoard, createBackup } from "@/lib/api";
 import type { BoardSummary } from "@/lib/api";
+import { isCloudEnabled } from "@/lib/supabase";
 import { calcPosForInsert, sortByPos } from "@/lib/position";
 import { uid, memberColor } from "@/lib/cn";
 import type {
@@ -190,7 +191,7 @@ function schedulePersist(
         persistFailedNotified = true;
         set((s) => ({
           ...s,
-          saveError: "Falha ao salvar no servidor — trabalhando em modo local.",
+          saveError: "Falha ao salvar — verifique a conexão.",
         }));
       }
     }
@@ -965,7 +966,12 @@ export async function loadBoardIntoStore(): Promise<boolean> {
     store.getState().hydrate(payload, false);
     await store.getState().loadBoards();
     return true;
-  } catch {
+  } catch (err) {
+    // No modo nuvem, falhas de conexão/login devem aparecer (não mascarar com demo).
+    if (isCloudEnabled) {
+      store.setState({ status: "error" });
+      throw err;
+    }
     // Fallback: seed local para o app funcionar offline (modo demo)
     const [boardSeed, listsSeed, cardsSeed] = await Promise.all([
       import("../../shared/board-seed.json"),

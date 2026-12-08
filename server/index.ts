@@ -8,6 +8,7 @@ import express from "express";
 import cors from "cors";
 import fs from "node:fs";
 import path from "node:path";
+import { exec } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -288,7 +289,32 @@ app.get("/api/backups", (_req, res) => {
   res.json({ backups: items });
 });
 
+// ---------------------------------------------------------------------------
+// Produção: serve o build do Vite (dist) para uso "clicar e abrir".
+// Em desenvolvimento o front roda no Vite (5173) e só a API é usada aqui.
+// ---------------------------------------------------------------------------
+const DIST_DIR = path.join(__dirname, "..", "dist");
+if (fs.existsSync(DIST_DIR)) {
+  app.use(express.static(DIST_DIR));
+  app.get("*", (req, res, next) => {
+    if (req.path.startsWith("/api")) return next();
+    res.sendFile(path.join(DIST_DIR, "index.html"));
+  });
+}
+
 const PORT = Number(process.env.PORT ?? 3011);
 app.listen(PORT, () => {
-  console.log(`[openkanban-server] http://localhost:${PORT} (boards: ${BOARDS_DIR})`);
+  const url = `http://localhost:${PORT}`;
+  console.log(`[openkanban-server] ${url} (boards: ${BOARDS_DIR})`);
+  if (process.env.OPEN_BROWSER === "1") {
+    const cmd =
+      process.platform === "win32"
+        ? `start "" "${url}"`
+        : process.platform === "darwin"
+          ? `open "${url}"`
+          : `xdg-open "${url}"`;
+    exec(cmd, (err) => {
+      if (err) console.warn(`[openkanban-server] não foi possível abrir o navegador: ${err.message}`);
+    });
+  }
 });

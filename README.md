@@ -201,3 +201,75 @@ src/
 - **Reordenar colunas**: arraste pelo cabeçalho da coluna
 - **Registro @spaceui configurado** (components.json) com MCP shadcn
   (opencode.json); componentes `spaceui` instalados em `src/components/spaceui/`
+
+---
+
+## Como executar (jeito fácil, para qualquer usuário)
+
+### Linux (Zorin/Ubuntu)
+1. Dê permissão de execução (uma vez): `chmod +x start.sh`.
+2. Dê dois cliques no atalho **OpenKanban** da Área de Trabalho ou no menu de aplicativos.
+   - Se o atalho ainda não existir, rode uma vez: `bash install-desktop.sh`.
+3. O app abre no navegador em `http://localhost:3111`.
+   - Na primeira execução ele instala dependências e compila (pode levar alguns minutos).
+   - Nas próximas, abre em poucos segundos.
+
+### Windows
+- Dê dois cliques em `start.bat`.
+- O app abre no navegador em `http://localhost:3111`.
+
+### macOS
+- `chmod +x start.sh && ./start.sh`
+
+Os dados ficam locais em `server/data/` (quadros + backups). Para levar os dados
+para outro computador, use **Exportar JSON** / **Importar** no menu do quadro.
+
+> Observação: o launcher usa a porta **3111** para não conflitar com o modo
+> desenvolvimento (Vite em 5173 / API em 3011).
+
+---
+
+## Modo nuvem (acessar de qualquer lugar)
+
+O app funciona 100% local por padrão. O modo nuvem é **opcional** e usa
+[Supabase](https://supabase.com) (Postgres + Auth) + deploy estático na
+[Vercel](https://vercel.com) (ou Netlify/Cloudflare Pages).
+
+### 1. Criar o projeto no Supabase
+1. Crie um projeto em https://supabase.com.
+2. Abra **SQL Editor** e execute o conteúdo de `supabase/schema.sql`.
+3. Em **Authentication → Providers → Email**, deixe o login por e-mail habilitado.
+4. Em **Authentication → URL Configuration**, adicione a URL do deploy
+   (ex.: `https://seu-app.vercel.app`) em **Site URL** e **Redirect URLs**.
+
+### 2. Configurar as variáveis
+Copie `.env.example` para `.env.local` e preencha:
+
+```env
+VITE_SUPABASE_URL=https://SEU-PROJETO.supabase.co
+VITE_SUPABASE_ANON_KEY=SUA-ANON-KEY
+```
+
+Use **somente a chave `anon` (pública)**. Nunca coloque a `service_role` no front.
+
+### 3. Rodar localmente em modo nuvem
+```bash
+npm run dev
+```
+O app exibirá a tela de login por link mágico (e-mail).
+
+### 4. Publicar na Vercel
+1. Suba o projeto no GitHub.
+2. Importe o repositório na Vercel (o `vercel.json` já configura build/output).
+3. Cadastre `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` em **Environment Variables**.
+4. Faça o deploy e pronto: o link funciona em qualquer dispositivo.
+
+### Como funciona a nuvem
+- Cada usuário vê apenas os próprios quadros (RLS por `user_id`).
+- O app salva o quadro inteiro como JSON (`boards.data`) com debounce.
+- **Backup agora** grava uma cópia em `board_backups` (também protegida por RLS).
+- Sem as variáveis de ambiente, nada muda: o app continua local-first.
+
+### Segurança
+- A `anon key` é pública por design; a proteção real vem das políticas RLS.
+- Para dados sensíveis, configure e-mail confirmado e, se necessário, MFA no Supabase.

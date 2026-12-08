@@ -1,5 +1,7 @@
 import type { Board } from "@/types/trello";
 import type { BoardPayload } from "@/store/board-store";
+import { isCloudEnabled } from "./supabase";
+import * as cloud from "./cloud-api";
 
 const BASE = "/api";
 
@@ -13,12 +15,14 @@ export interface BoardSummary {
 }
 
 export async function fetchBoards(): Promise<{ activeBoardId: string | null; boards: BoardSummary[] }> {
+  if (isCloudEnabled) return cloud.fetchBoards();
   const res = await fetch(`${BASE}/boards`);
   if (!res.ok) throw new Error(`GET /api/boards → ${res.status}`);
   return (await res.json()) as { activeBoardId: string | null; boards: BoardSummary[] };
 }
 
 export async function fetchBoard(boardId?: string): Promise<BoardPayload> {
+  if (isCloudEnabled) return cloud.fetchBoard(boardId);
   const q = boardId ? `?boardId=${encodeURIComponent(boardId)}` : "";
   const res = await fetch(`${BASE}/board${q}`);
   if (!res.ok) throw new Error(`GET /api/board → ${res.status}`);
@@ -26,6 +30,7 @@ export async function fetchBoard(boardId?: string): Promise<BoardPayload> {
 }
 
 export async function saveBoard(payload: BoardPayload, boardId?: string): Promise<{ ok: boolean }> {
+  if (isCloudEnabled) return cloud.saveBoard(payload, boardId);
   const id = boardId ?? (payload.board as Board | null)?.id;
   const q = id ? `?boardId=${encodeURIComponent(id)}` : "";
   const res = await fetch(`${BASE}/board${q}`, {
@@ -38,6 +43,7 @@ export async function saveBoard(payload: BoardPayload, boardId?: string): Promis
 }
 
 export async function createBoard(input: { name: string; template?: string }): Promise<{ ok: boolean; board: BoardSummary }> {
+  if (isCloudEnabled) return cloud.createBoard(input);
   const res = await fetch(`${BASE}/boards`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -48,21 +54,44 @@ export async function createBoard(input: { name: string; template?: string }): P
 }
 
 export async function activateBoard(boardId: string): Promise<void> {
+  if (isCloudEnabled) return cloud.activateBoard(boardId);
   const res = await fetch(`${BASE}/boards/${encodeURIComponent(boardId)}/activate`, { method: "POST" });
   if (!res.ok) throw new Error(`POST activate → ${res.status}`);
 }
 
 export async function deleteBoard(boardId: string): Promise<void> {
+  if (isCloudEnabled) return cloud.deleteBoard(boardId);
   const res = await fetch(`${BASE}/boards/${encodeURIComponent(boardId)}`, { method: "DELETE" });
   if (!res.ok) throw new Error(`DELETE board → ${res.status}`);
 }
 
-export async function exportBoardUrl(boardId?: string): Promise<string> {
-  const q = boardId ? `?boardId=${encodeURIComponent(boardId)}` : "";
-  return `${BASE}/board/export${q}`;
+/** Baixa o quadro como JSON (funciona local e na nuvem). */
+export async function downloadBoard(payload: BoardPayload): Promise<void> {
+  let blob: Blob;
+  let filename = `${payload.board.name?.replace(/[^\w.-]+/g, "-") || "openkanban"}.json`;
+
+  if (isCloudEnabled) {
+    blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  } else {
+    const id = payload.board.id;
+    const res = await fetch(`${BASE}/board/export?boardId=${encodeURIComponent(id)}`);
+    if (!res.ok) throw new Error(`GET export → ${res.status}`);
+    blob = await res.blob();
+    filename = `${id}-export.json`;
+  }
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export async function importBoard(payload: BoardPayload): Promise<{ ok: boolean; board: BoardSummary }> {
+  if (isCloudEnabled) return cloud.importBoard(payload);
   const res = await fetch(`${BASE}/board/import`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -73,15 +102,18 @@ export async function importBoard(payload: BoardPayload): Promise<{ ok: boolean;
 }
 
 export async function createBackup(): Promise<{ ok: boolean; createdAt: string; dir: string }> {
+  if (isCloudEnabled) return cloud.createBackup();
   const res = await fetch(`${BASE}/backups`, { method: "POST" });
   if (!res.ok) throw new Error(`POST /api/backups → ${res.status}`);
   return (await res.json()) as { ok: boolean; createdAt: string; dir: string };
 }
 
 export async function listBackups(): Promise<{ backups: Array<{ name: string; createdAt?: string; reason?: string }> }> {
+  if (isCloudEnabled) return cloud.listBackups();
   const res = await fetch(`${BASE}/backups`);
   if (!res.ok) throw new Error(`GET /api/backups → ${res.status}`);
   return (await res.json()) as { backups: Array<{ name: string; createdAt?: string; reason?: string }> };
 }
 
+/** Placeholder para tipagem de Board usada no seed offline. */
 export type { Board };

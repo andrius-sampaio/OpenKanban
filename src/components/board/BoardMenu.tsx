@@ -12,7 +12,9 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { useBoardStore } from "@/store/board-store";
 import { useUiStore, toast } from "@/store/ui-store";
-import { exportBoardUrl } from "@/lib/api";
+import { downloadBoard } from "@/lib/api";
+import { isCloudEnabled, supabase } from "@/lib/supabase";
+import { useCloudSession } from "@/components/CloudAuthGate";
 import { AutomationPanel } from "@/components/automation/AutomationPanel";
 import { Avatar } from "@/components/ui/avatar";
 import { Crown } from "@/components/ui/crown";
@@ -514,6 +516,8 @@ function ArchivedCardsSection() {
 
 function BoardsSection() {
   const board = useBoardStore((s) => s.board);
+  const lists = useBoardStore((s) => s.lists);
+  const cards = useBoardStore((s) => s.cards);
   const boards = useBoardStore((s) => s.boards);
   const activeBoardId = useBoardStore((s) => s.activeBoardId);
   const switchBoard = useBoardStore((s) => s.switchBoard);
@@ -522,12 +526,14 @@ function BoardsSection() {
   const importBoardFromPayload = useBoardStore((s) => s.importBoardFromPayload);
   const backupNow = useBoardStore((s) => s.backupNow);
   const lastBackupAt = useBoardStore((s) => s.lastBackupAt);
+  const session = useCloudSession();
   const [name, setName] = useState("");
   const [template, setTemplate] = useState("blank");
 
   const onExport = async () => {
-    const url = await exportBoardUrl(activeBoardId ?? board?.id);
-    window.open(url, "_blank");
+    if (!board) return;
+    await downloadBoard({ board, lists, cards, schemaVersion: 2 });
+    toast.success("Quadro exportado");
   };
 
   const onImport = async (file?: File) => {
@@ -540,12 +546,23 @@ function BoardsSection() {
 
   const onBackup = async () => {
     await backupNow();
-    toast.success("Backup criado em server/data/backups");
+    toast.success(isCloudEnabled ? "Backup salvo na nuvem" : "Backup criado em server/data/backups");
   };
 
   return (
     <section className="border-b border-black/10 p-3">
       <h3 className="mb-2 text-sm font-semibold text-trello-navy">Quadros</h3>
+      {isCloudEnabled && session && (
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-md bg-trello-blue/10 px-2 py-1.5">
+          <span className="min-w-0 truncate text-[11px] text-trello-navy">{session.user.email}</span>
+          <button
+            onClick={() => void supabase?.auth.signOut()}
+            className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-trello-blue hover:bg-trello-blue/10"
+          >
+            Sair
+          </button>
+        </div>
+      )}
       <div className="mb-2 flex flex-col gap-1">
         {boards.map((b) => (
           <button key={b.id} onClick={() => void switchBoard(b.id)} className={cn("flex items-center justify-between rounded-md px-2 py-1.5 text-left text-sm hover:bg-black/5", (activeBoardId ?? board?.id) === b.id && "bg-trello-blue/10 text-trello-blue font-medium")}> 

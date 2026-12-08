@@ -3,13 +3,12 @@ import {
   DndContext,
   DragOverlay,
   PointerSensor,
-  closestCorners,
   pointerWithin,
+  closestCorners,
   useSensor,
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
-  type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy } from "@dnd-kit/sortable";
@@ -23,10 +22,11 @@ import { ListComposer } from "./ListComposer";
 /**
  * Tela do quadro Kanban.
  *
- * Evidência (REA): o Trello atual usa um motor de drag próprio baseado em
- * eventos nativos (dataTransfer/setDragImage + pointermove, estado de
- * dropTargets). Aqui usamos dnd-kit (@dnd-kit/core + sortable), que oferece a
- * mesma ergonomia de reordenação multi-container com menos código.
+ * Estratégia de drag:
+ * - O card NÃO é movido entre listas durante o `onDragOver` (isso causava
+ *   loops de atualização no store e o erro "Maximum update depth exceeded").
+ * - O card só é movido no `onDragEnd`, quando o alvo já está resolvido.
+ * - O `DragOverlay` garante o feedback visual do card seguindo o ponteiro.
  */
 export function BoardView() {
   const lists = useBoardStore((s) => s.lists);
@@ -59,33 +59,16 @@ export function BoardView() {
     if (data?.type === "list") {
       setActiveListId(String(e.active.id));
       setActiveId(null);
-      lastOverListRef.current = null;
       return;
     }
     setActiveId(String(e.active.id));
-    const from = findListIdOf(String(e.active.id));
-    lastOverListRef.current = from;
-  };
-
-  // Padrão multi-container do dnd-kit: ao cruzar para outra lista, o card é
-  // "re-parentado" para a lista destino. Mantemos simples (só no cruzamento)
-  // para evitar loops de re-render ao mover entre colunas.
-  const handleDragOver = (e: DragOverEvent) => {
-    const { active, over } = e;
-    if (!over) return;
-    if (active.data.current?.type === "list") return;
-    const activeListId = findListIdOf(String(active.id));
-    const overId = String(over.id);
-    const isEndTarget = overId.endsWith("__end");
-    const overListId = isEndTarget ? overId.replace(/__end$/, "") : findListIdOf(overId);
-    if (!activeListId || !overListId || activeListId === overListId) return;
-    if (lastOverListRef.current === overListId) return;
-    lastOverListRef.current = overListId;
-    moveCard(String(active.id), overListId, orderedCards(cards, overListId).length);
+    lastOverListRef.current = null;
   };
 
   const handleDragEnd = (e: DragEndEvent) => {
     const { active, over } = e;
+    lastOverListRef.current = null;
+
     // Reordenação de colunas
     if (active.data.current?.type === "list") {
       setActiveListId(null);
@@ -102,37 +85,35 @@ export function BoardView() {
     }
 
     setActiveId(null);
-    lastOverListRef.current = null;
     if (!over) return;
-    const fromListId = findListIdOf(String(active.id));
+
+    const cardId = String(active.id);
+    const fromListId = findListIdOf(cardId);
     const overId = String(over.id);
     const isEndTarget = overId.endsWith("__end");
     const overListId = isEndTarget ? overId.replace(/__end$/, "") : findListIdOf(overId);
     if (!fromListId || !overListId) return;
 
-    // Se soltou na mesma posição, nada a fazer.
-    if (fromListId === overListId && active.id === over.id) return;
+    const destCards = orderedCards(cards, overListId).filter((c) => c.id !== cardId);
 
-    if (isEndTarget || overId === overListId) {
-      const dest = orderedCards(cards, overListId).filter((c) => c.id !== String(active.id));
-      moveCard(String(active.id), overListId, dest.length);
-      if (overListId === doneListId && fromListId !== doneListId) burstConfettiOnCard(String(active.id));
+    // Soltou sobre a própria lista (espaço vazio) ou sobre o alvo de fim.
+    if (isEndTarget || overId === overListId || overId === cardId) {
+      const sameList = fromListId === overListId;
+      if (sameList && overId === cardId) return;
+      moveCard(cardId, overListId, destCards.length);
+      if (overListId === doneListId && fromListId !== doneListId) burstConfettiOnCard(cardId);
       return;
     }
 
-    const others = orderedCards(cards, overListId).filter((c) => c.id !== String(active.id));
-    const index = others.findIndex((c) => c.id === overId);
-    if (index === -1) {
-      // fallback: se não achou alvo específico, move para o fim da lista destino
-      moveCard(String(active.id), overListId, others.length);
-      if (overListId === doneListId && fromListId !== doneListId) burstConfettiOnCard(String(active.id));
+    const overIndex = destCards.findIndex((c) => c.id === overId);
+    if (overIndex === -1) {
+      moveCard(cardId, overListId, destCards.length);
+      if (overListId === doneListId && fromListId !== doneListId) burstConfettiOnCard(cardId);
       return;
     }
-    moveCard(String(active.id), overListId, index);
-    if (overListId === doneListId && fromListId !== doneListId) burstConfettiOnCard(String(active.id));
+    moveCard(cardId, overListId, overIndex);
+    if (overListId === doneListId && fromListId !== doneListId) burstConfettiOnCard(cardId);
   };
-
-  const hasCards = cards.some((c) => !c.closed);
 
   const collisionDetection: CollisionDetection = (args) => {
     if (args.active.data.current?.type === "list") {
@@ -143,12 +124,13 @@ export function BoardView() {
     return closestCorners(args);
   };
 
+  const hasCards = cards.some((c) => !c.closed);
+
   return (
     <DndContext
       sensors={sensors}
       collisionDetection={collisionDetection}
       onDragStart={handleDragStart}
-      onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
       onDragCancel={() => {
         setActiveId(null);

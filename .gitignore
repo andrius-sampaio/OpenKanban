@@ -4,3 +4,5 @@ server/data
 *.local
 .DS_Store
 *.tsbuildinfo
+.env
+.env.local

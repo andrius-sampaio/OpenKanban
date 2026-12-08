@@ -15,17 +15,8 @@ import { TodayView } from "@/components/views/TodayView";
 import { FlowView } from "@/components/views/FlowView";
 import { Toaster } from "@/components/ui/toast";
 import { SelectionCopyToast } from "@/components/SelectionCopyToast";
-
-function LoadingScreen() {
-  return (
-    <div className="grid h-screen place-items-center" style={{ backgroundColor: "#0079BF" }}>
-      <div className="flex flex-col items-center gap-3 text-white">
-        <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-white/30 border-t-white" />
-        <p className="text-sm font-medium">Carregando quadro…</p>
-      </div>
-    </div>
-  );
-}
+import { LoadingScreen, ErrorScreen } from "@/components/LoadingScreen";
+import { CloudAuthGate, useCloudSession } from "@/components/CloudAuthGate";
 
 function OfflineBadge() {
   const status = useBoardStore((s) => s.status);
@@ -42,10 +33,20 @@ export default function App() {
   useReminders();
   useViewShortcuts();
 
+  return (
+    <CloudAuthGate>
+      <AppContent />
+    </CloudAuthGate>
+  );
+}
+
+function AppContent() {
+  const session = useCloudSession();
+
   // React Query para a sincronização inicial; após hydrate, o Zustand é a
   // fonte de verdade da UI (atualizações otimistas), espelhando o padrão do Trello.
-  useQuery({
-    queryKey: ["board"],
+  const { error } = useQuery({
+    queryKey: ["board", session?.user.id ?? "local"],
     queryFn: loadBoardIntoStore,
     staleTime: Infinity,
     retry: 0,
@@ -54,7 +55,10 @@ export default function App() {
   const board = useBoardStore((s) => s.board);
   const view = useUiStore((s) => s.view);
 
-  if (!board) return <LoadingScreen />;
+  if (!board) {
+    if (error) return <ErrorScreen message={error instanceof Error ? error.message : String(error)} />;
+    return <LoadingScreen />;
+  }
 
   const bg = board.prefs.background ?? "#0079BF";
   const isGradient = bg.includes("gradient(");
