@@ -275,3 +275,23 @@ create policy "invites_owner_all" on public.board_invites
   for all
   using (public.is_board_owner(board_id, auth.uid()))
   with check (public.is_board_owner(board_id, auth.uid()));
+
+-- Leitura pública via RPC (não expõe a lista de quadros públicos).
+drop policy if exists "boards_public_read" on public.boards;
+
+create or replace function public.get_shared_board(share_token_input text)
+returns jsonb
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select data
+  from public.boards
+  where share_token = share_token_input
+    and is_public = true
+  limit 1;
+$$;
+
+revoke all on function public.get_shared_board(text) from public;
+grant execute on function public.get_shared_board(text) to anon, authenticated;

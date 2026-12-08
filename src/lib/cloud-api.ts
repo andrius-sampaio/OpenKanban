@@ -342,15 +342,10 @@ export async function disableShare(boardId: string): Promise<void> {
 }
 
 export async function fetchSharedBoard(token: string): Promise<BoardPayload | null> {
-  const { data, error } = await client()
-    .from("boards")
-    .select("data")
-    .eq("share_token", token)
-    .eq("is_public", true)
-    .maybeSingle();
+  const { data, error } = await client().rpc("get_shared_board", { share_token_input: token });
   if (error) throw error;
-  const row = data as { data: BoardPayload } | null;
-  return row?.data ? normalize(row.data) : null;
+  const payload = data as BoardPayload | null;
+  return payload ? normalize(payload) : null;
 }
 
 // ---------------------------------------------------------------------------
