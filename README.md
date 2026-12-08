@@ -294,3 +294,37 @@ com um ícone SVG próprio (`public/install.svg`).
 > abra o **menu de aplicativos** (tecla Super), procure por **OpenKanban** (ou
 > **Instalar OpenKanban**) e clique por lá. Isso contorna a restrição de segurança
 > do Nautilus para arquivos `.desktop` dentro de pastas.
+
+---
+
+## PWA (instalar como aplicativo)
+
+O build de produção já gera **manifest + service worker** (via `vite-plugin-pwa`).
+
+- **No computador (Chrome/Edge):** abra o app publicado e use o ícone de instalação
+  na barra de endereço, ou **Menu → Aplicativo → Instalar aplicativo**.
+- **No celular:** abra no Chrome/Safari e escolha **Adicionar à tela inicial**.
+- O app abre em tela cheia (`display: standalone`), com ícone próprio
+  (`public/app-icon.svg` → PNGs 192/512/maskable).
+- Com o app já aberto uma vez, o shell (HTML/JS/CSS) funciona offline; os dados
+  em modo nuvem usam o último quadro em cache local e sincronizam ao voltar a conexão.
+
+Ícones podem ser regenerados com:
+
+```bash
+npm run icons
+```
+
+### Deploy na Vercel (modo online)
+
+1. Configure o Supabase conforme a seção anterior (`supabase/schema.sql` + Auth).
+2. Importe o repositório na Vercel.
+3. Em **Environment Variables**, cadastre:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+4. Faça o deploy. O `vercel.json` já usa `npm run build` e publica `dist/`.
+5. No Supabase → Authentication → URL Configuration, coloque a URL da Vercel
+   em **Site URL** e **Redirect URLs**.
+
+Sem as variáveis, o deploy fica em modo local (e o `/api` não existe na Vercel);
+com elas, o app abre a tela de login e usa a nuvem.

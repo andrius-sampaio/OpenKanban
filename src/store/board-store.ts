@@ -253,6 +253,17 @@ export const useBoardStore = create<BoardState>()((set, get) => {
         status: offline ? "offline" : "ready",
         activeBoardId: payload.board?.id ?? null,
       });
+      // Cache local do último quadro (para o PWA abrir offline).
+      try {
+        if (payload.board?.id) {
+          localStorage.setItem(
+            `openkanban:lastBoard:${payload.board.id}`,
+            JSON.stringify({ schemaVersion: 2, board: payload.board, lists: payload.lists, cards }),
+          );
+        }
+      } catch {
+        // cache é opcional
+      }
       // Recalcula o ranking de prioridade do Backlog no carregamento.
       get().recalcBacklogPriorities();
     },
@@ -967,8 +978,19 @@ export async function loadBoardIntoStore(): Promise<boolean> {
     await store.getState().loadBoards();
     return true;
   } catch (err) {
-    // No modo nuvem, falhas de conexão/login devem aparecer (não mascarar com demo).
+    // No modo nuvem, tenta abrir o último quadro em cache (PWA offline).
     if (isCloudEnabled) {
+      const activeId = localStorage.getItem("openkanban:activeBoardId");
+      const raw = activeId ? localStorage.getItem(`openkanban:lastBoard:${activeId}`) : null;
+      if (raw) {
+        try {
+          const cached = JSON.parse(raw) as BoardPayload;
+          store.getState().hydrate(cached, true);
+          return false;
+        } catch {
+          // cache inválido: segue para erro
+        }
+      }
       store.setState({ status: "error" });
       throw err;
     }

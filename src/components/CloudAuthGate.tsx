@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { isCloudEnabled, supabase } from "@/lib/supabase";
 import { useBoardStore } from "@/store/board-store";
@@ -14,6 +14,7 @@ export function useCloudSession() {
 export function CloudAuthGate({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(isCloudEnabled ? undefined : null);
   const [error, setError] = useState<string | null>(null);
+  const previousUserRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isCloudEnabled || !supabase) return;
@@ -34,6 +35,11 @@ export function CloudAuthGate({ children }: { children: ReactNode }) {
   // Ao trocar de usuário/sair, limpa o estado do quadro em memória.
   useEffect(() => {
     if (!isCloudEnabled) return;
+    const currentUser = session?.user.id ?? null;
+    if (previousUserRef.current && previousUserRef.current !== currentUser) {
+      localStorage.removeItem("openkanban:activeBoardId");
+    }
+    previousUserRef.current = currentUser;
     useBoardStore.setState({
       board: null,
       lists: [],

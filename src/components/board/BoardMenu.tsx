@@ -1,4 +1,4 @@
-import { X, Check, Image, Archive, RotateCcw, Trash2, UserPlus, Upload, GripVertical } from "lucide-react";
+import { X, Check, Image, Archive, RotateCcw, Trash2, UserPlus, Upload, GripVertical, Download } from "lucide-react";
 import { useState } from "react";
 import {
   DndContext,
@@ -15,6 +15,7 @@ import { useUiStore, toast } from "@/store/ui-store";
 import { downloadBoard } from "@/lib/api";
 import { isCloudEnabled, supabase } from "@/lib/supabase";
 import { useCloudSession } from "@/components/CloudAuthGate";
+import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { AutomationPanel } from "@/components/automation/AutomationPanel";
 import { Avatar } from "@/components/ui/avatar";
 import { Crown } from "@/components/ui/crown";
@@ -98,6 +99,8 @@ export function BoardMenu() {
 
           {/* Quadros / backup */}
           <BoardsSection />
+
+          <PwaSection />
 
           {/* Membros do quadro (adicionar/remover) */}
           <MembersSection />
@@ -593,6 +596,33 @@ function BoardsSection() {
         {boards.length > 1 && <button onClick={async ()=>{ if(confirm("Excluir o quadro ativo?")) { await deleteActiveBoard(); toast.info("Quadro excluído"); } }} className="rounded-md bg-red-50 px-2 py-1.5 text-xs font-medium text-red-600 hover:bg-red-100">Excluir quadro</button>}
       </div>
       {lastBackupAt && <p className="mt-2 text-[11px] text-trello-faint">Último backup: {new Date(lastBackupAt).toLocaleString()}</p>}
+    </section>
+  );
+}
+
+function PwaSection() {
+  const { canInstall, installed, install } = usePwaInstall();
+
+  return (
+    <section className="border-b border-black/10 p-3">
+      <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-trello-navy">
+        <Download className="h-4 w-4 text-trello-faint" />
+        Aplicativo
+      </h3>
+      {installed ? (
+        <p className="rounded-md bg-green-50 px-2 py-1.5 text-xs text-green-800">App instalado ✓</p>
+      ) : canInstall ? (
+        <button
+          onClick={() => void install()}
+          className="w-full rounded-md bg-trello-blue px-2 py-1.5 text-xs font-semibold text-white hover:bg-trello-blueHover"
+        >
+          Instalar aplicativo
+        </button>
+      ) : (
+        <p className="rounded-md bg-black/5 px-2 py-1.5 text-[11px] text-trello-faint">
+          No navegador (Chrome/Edge), use o menu → <strong>Instalar OpenKanban</strong>. No celular, “Adicionar à tela inicial”.
+        </p>
+      )}
     </section>
   );
 }
