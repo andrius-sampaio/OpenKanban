@@ -64,12 +64,9 @@ export function ListColumn({ list }: { list: List }) {
       .map(([date, cards]) => ({ date, cards }));
   }, [isDoneList, listCards, list.id]);
 
-  // Na coluna de concluído (agrupada por data) a reordenação interna fica
-  // desabilitada: só o alvo de fim de lista participa do sortable.
-  const sortableItems = useMemo(
-    () => (isDoneList ? [endTargetId] : [...cardIds, endTargetId]),
-    [isDoneList, cardIds, endTargetId],
-  );
+  // Inclui todos os cards no contexto sortable (inclusive na coluna de concluído)
+  // para permitir arrastar cards para outras colunas.
+  const sortableItems = useMemo(() => [...cardIds, endTargetId], [cardIds, endTargetId]);
 
   const commitName = () => {
     setEditing(false);
@@ -83,8 +80,8 @@ export function ListColumn({ list }: { list: List }) {
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "flex max-h-full w-[272px] shrink-0 flex-col rounded-xl bg-trello-list shadow-list transition-colors",
-        isDragging && "ring-2 ring-trello-blue opacity-60",
+        "flex max-h-full w-[272px] shrink-0 flex-col rounded-xl border border-white/60 border-b-2 border-b-black/10 bg-trello-list shadow-list transition-[box-shadow,transform,opacity] duration-200",
+        isDragging && "border-2 border-dashed border-trello-blue/60 bg-trello-blue/10 opacity-70 shadow-none",
       )}
     >
       {/* Cabeçalho da lista — arraste aqui para reordenar colunas */}
@@ -154,7 +151,7 @@ export function ListColumn({ list }: { list: List }) {
                   </span>
                   <ol className="flex flex-col gap-2">
                     {group.cards.map((card) => (
-                      <CardItem key={card.id} card={card} sortDisabled />
+                      <CardItem key={card.id} card={card} />
                     ))}
                   </ol>
                 </div>

@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { uid } from "@/lib/cn";
 import type { ID } from "@/types/trello";
 
-export type ViewKind = "board" | "calendar" | "timeline" | "productivity";
+export type ViewKind = "board" | "calendar" | "timeline" | "productivity" | "today" | "flow";
 
 export interface Toast {
   id: string;

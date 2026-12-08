@@ -9,6 +9,9 @@ import {
   ArrowRight,
   Copy,
   Archive,
+  AlertTriangle,
+  Link2,
+  X,
 } from "lucide-react";
 import { useBoardStore } from "@/store/board-store";
 import { toast, useUiStore } from "@/store/ui-store";
@@ -122,6 +125,40 @@ export function CardSidebar({ card }: { card: Card }) {
       </section>
 
       <section>
+        <h4 className="mb-1.5 text-xs font-semibold text-trello-faint">Fluxo</h4>
+        <div className="flex flex-col gap-1">
+          <SideButton
+            icon={<AlertTriangle className={cn("h-4 w-4", card.critical ? "text-red-500" : "text-trello-faint")} />}
+            label={card.critical ? "Crítico (marcado)" : "Marcar como crítico"}
+            onClick={() => {
+              useBoardStore.getState().setCardCritical(card.id, !card.critical);
+              toast.info(card.critical ? "Card removido de crítico" : "Card marcado como crítico");
+            }}
+          />
+          <FlowLinkPopover card={card} type="prev" />
+          <FlowLinkPopover card={card} type="next" />
+        </div>
+        {(card.links?.length ?? 0) > 0 && (
+          <div className="mt-2 flex flex-col gap-1">
+            {(card.links ?? []).map((link) => {
+              const target = useBoardStore.getState().cards.find((c) => c.id === link.toCardId);
+              if (!target) return null;
+              const label = link.type === "prev" ? "Anterior" : "Próximo";
+              return (
+                <div key={link.id} className="flex items-center gap-1 rounded-md bg-black/5 px-2 py-1 text-[11px] text-trello-navy">
+                  <Link2 className="h-3 w-3 text-trello-faint" />
+                  <span className="min-w-0 flex-1 truncate">{label}: {target.name}</span>
+                  <button onClick={() => useBoardStore.getState().removeCardLink(card.id, link.id)} className="rounded p-0.5 hover:bg-black/10" title="Remover link">
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section>
         <h4 className="mb-1.5 text-xs font-semibold text-trello-faint">Ações</h4>
         <div className="flex flex-col gap-1">
           <MoveCardPopover card={card}>
@@ -184,6 +221,47 @@ function QuickChecklistPopover({ card }: { card: Card }) {
           <Button size="sm" onClick={submit}>
             Adicionar
           </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function FlowLinkPopover({ card, type }: { card: Card; type: "next" | "prev" }) {
+  const cards = useBoardStore((s) => s.cards);
+  const lists = useBoardStore((s) => s.lists);
+  const addCardLink = useBoardStore((s) => s.addCardLink);
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+
+  const listById = new Map(lists.map((l) => [l.id, l.name]));
+  const options = cards
+    .filter((c) => !c.closed && c.id !== card.id && c.name.toLowerCase().includes(q.toLowerCase()))
+    .slice(0, 20);
+
+  const label = type === "prev" ? "Vincular card anterior" : "Vincular próximo card";
+  const title = type === "prev" ? "Escolha o card anterior" : "Escolha o próximo card";
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <div>
+          <SideButton icon={<Link2 className="h-4 w-4 text-trello-faint" />} label={label} />
+        </div>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-72">
+        <p className="px-2 py-1.5 text-xs font-semibold text-trello-faint">{title}</p>
+        <div className="p-2">
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar card..." className="h-8 text-sm" />
+        </div>
+        <div className="max-h-56 overflow-auto p-1">
+          {options.map((c) => (
+            <button key={c.id} onClick={() => { addCardLink(card.id, c.id, type); setOpen(false); setQ(""); toast.success(type === "prev" ? "Card anterior vinculado" : "Próximo card vinculado"); }} className="flex w-full flex-col rounded-md px-2 py-1.5 text-left hover:bg-trello-list">
+              <span className="truncate text-sm text-trello-navy">{c.name}</span>
+              <span className="text-[11px] text-trello-faint">{listById.get(c.idList) ?? "—"}</span>
+            </button>
+          ))}
+          {options.length === 0 && <p className="px-2 py-3 text-xs text-trello-faint">Nenhum card encontrado.</p>}
         </div>
       </PopoverContent>
     </Popover>

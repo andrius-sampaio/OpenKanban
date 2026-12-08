@@ -47,6 +47,9 @@ export interface Board {
   automationLogs: AutomationLog[];
   dateLastActivity: string;
   dateLastView: string;
+  schemaVersion?: number;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -78,7 +81,13 @@ export type CoverColor =
   | "pink"
   | "lime"
   | "sky"
-  | "black";
+  | "black"
+  | "g_ocean"
+  | "g_sunset"
+  | "g_forest"
+  | "g_grape"
+  | "g_night"
+  | "g_aurora";
 
 export interface CardCover {
   idAttachment: ID | null;
@@ -98,6 +107,12 @@ export interface CardBadges {
   dueComplete: boolean;
   start: string | null;
   votes: number;
+}
+
+export interface CardLink {
+  id: ID;
+  toCardId: ID;
+  type: "next" | "prev";
 }
 
 export interface Card {
@@ -139,6 +154,10 @@ export interface Card {
   comments: CardComment[];
   url?: string;
   dateLastActivity: string;
+  /** Links simples de fluxo (próximo card). */
+  links?: CardLink[];
+  /** Marca visual para card crítico no fluxo. */
+  critical?: boolean;
 }
 
 // ---------------------------------------------------------------------------

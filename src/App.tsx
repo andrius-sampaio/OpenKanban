@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAutomationEngine } from "@/hooks/useAutomationEngine";
 import { useReminders } from "@/hooks/useReminders";
+import { useViewShortcuts } from "@/hooks/useViewShortcuts";
 import { useBoardStore, loadBoardIntoStore } from "@/store/board-store";
 import { useUiStore } from "@/store/ui-store";
 import { BoardHeader } from "@/components/board/BoardHeader";
@@ -10,7 +11,10 @@ import { CardModal } from "@/components/card/CardModal";
 import { CalendarView } from "@/components/views/CalendarView";
 import { TimelineView } from "@/components/views/TimelineView";
 import { ProductivityView } from "@/components/views/ProductivityView";
+import { TodayView } from "@/components/views/TodayView";
+import { FlowView } from "@/components/views/FlowView";
 import { Toaster } from "@/components/ui/toast";
+import { SelectionCopyToast } from "@/components/SelectionCopyToast";
 
 function LoadingScreen() {
   return (
@@ -36,6 +40,7 @@ function OfflineBadge() {
 export default function App() {
   useAutomationEngine();
   useReminders();
+  useViewShortcuts();
 
   // React Query para a sincronização inicial; após hydrate, o Zustand é a
   // fonte de verdade da UI (atualizações otimistas), espelhando o padrão do Trello.
@@ -51,6 +56,9 @@ export default function App() {
 
   if (!board) return <LoadingScreen />;
 
+  const bg = board.prefs.background ?? "#0079BF";
+  const isGradient = bg.includes("gradient(");
+
   return (
     <div
       className="flex h-screen flex-col overflow-hidden"
@@ -61,7 +69,9 @@ export default function App() {
               backgroundSize: "cover",
               backgroundPosition: "center",
             }
-          : { backgroundColor: board.prefs.background }
+          : isGradient
+            ? { backgroundImage: bg, backgroundColor: "#1D2125" }
+            : { backgroundColor: bg }
       }
     >
       <BoardHeader />
@@ -70,6 +80,8 @@ export default function App() {
       </div>
       <main className="min-h-0 flex-1">
         {view === "board" && <BoardView />}
+        {view === "today" && <TodayView />}
+        {view === "flow" && <FlowView />}
         {view === "calendar" && <CalendarView />}
         {view === "timeline" && <TimelineView />}
         {view === "productivity" && <ProductivityView />}
@@ -77,6 +89,7 @@ export default function App() {
       <CardModal />
       <BoardMenu />
       <Toaster />
+      <SelectionCopyToast />
     </div>
   );
 }

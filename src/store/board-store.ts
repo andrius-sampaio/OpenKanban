@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { fetchBoard, saveBoard } from "@/lib/api";
+import { fetchBoard, saveBoard, fetchBoards, createBoard as apiCreateBoard, activateBoard, deleteBoard as apiDeleteBoard, importBoard, createBackup } from "@/lib/api";
+import type { BoardSummary } from "@/lib/api";
 import { calcPosForInsert, sortByPos } from "@/lib/position";
 import { uid, memberColor } from "@/lib/cn";
 import type {
@@ -30,6 +31,7 @@ export interface BoardPayload {
   board: Board;
   lists: List[];
   cards: Card[];
+  schemaVersion?: number;
 }
 
 export type BoardStatus = "idle" | "loading" | "ready" | "offline" | "error";
@@ -40,8 +42,18 @@ interface BoardState {
   cards: Card[];
   status: BoardStatus;
   saveError: string | null;
+  boards: BoardSummary[];
+  activeBoardId: string | null;
+  lastBackupAt: string | null;
 
-  hydrate: (payload: BoardPayload, offline: boolean) => void;  updateBoard: (patch: Partial<Board>) => void;
+  hydrate: (payload: BoardPayload, offline: boolean) => void;
+  loadBoards: () => Promise<void>;
+  switchBoard: (boardId: string) => Promise<void>;
+  createNewBoard: (name: string, template?: string) => Promise<void>;
+  deleteActiveBoard: () => Promise<void>;
+  importBoardFromPayload: (payload: BoardPayload) => Promise<void>;
+  backupNow: () => Promise<void>;
+  updateBoard: (patch: Partial<Board>) => void;
 
   // Members
   addMember: (name: string) => void;
@@ -68,6 +80,9 @@ interface BoardState {
   deleteCardPermanently: (id: ID) => void;
   duplicateCard: (id: ID) => void;
   setCardCover: (id: ID, cover: Partial<CardCover>) => void;
+  setCardCritical: (id: ID, critical: boolean) => void;
+  addCardLink: (fromId: ID, toCardId: ID, type?: "next" | "prev") => void;
+  removeCardLink: (fromId: ID, linkId: ID) => void;
 
   // Checklists
   addChecklist: (cardId: ID, name: string) => void;
@@ -166,7 +181,7 @@ function schedulePersist(
     const { board, lists, cards } = get();
     if (!board) return;
     try {
-      await saveBoard({ board, lists, cards });
+      await saveBoard({ board, lists, cards, schemaVersion: 2 }, board.id);
       if (persistFailedNotified) {
         persistFailedNotified = false;
       }
@@ -212,6 +227,9 @@ export const useBoardStore = create<BoardState>()((set, get) => {
     cards: [],
     status: "idle",
     saveError: null,
+    boards: [],
+    activeBoardId: null,
+    lastBackupAt: null,
 
     hydrate: (payload, offline) => {
       // Exclusão automática: remove cards arquivados há mais de 30 dias no carregamento.
@@ -224,15 +242,72 @@ export const useBoardStore = create<BoardState>()((set, get) => {
           ...c,
           // Ponto de partida do "parado desde" para cards existentes.
           listEntries: c.listEntries ?? { [c.idList]: c.dateLastActivity },
+          links: c.links ?? [],
+          critical: c.critical ?? false,
         }));
       set({
         board: payload.board,
         lists: payload.lists,
         cards,
         status: offline ? "offline" : "ready",
+        activeBoardId: payload.board?.id ?? null,
       });
       // Recalcula o ranking de prioridade do Backlog no carregamento.
       get().recalcBacklogPriorities();
+    },
+
+    loadBoards: async () => {
+      try {
+        const data = await fetchBoards();
+        set({ boards: data.boards, activeBoardId: data.activeBoardId });
+      } catch {
+        // offline/demo: mantém estado atual
+      }
+    },
+
+    switchBoard: async (boardId) => {
+      set({ status: "loading" });
+      try {
+        await activateBoard(boardId);
+        const payload = await fetchBoard(boardId);
+        get().hydrate(payload, false);
+        await get().loadBoards();
+      } catch {
+        set({ status: "error" });
+      }
+    },
+
+    createNewBoard: async (name, template = "blank") => {
+      const res = await apiCreateBoard({ name, template });
+      await get().loadBoards();
+      await get().switchBoard(res.board.id);
+    },
+
+    deleteActiveBoard: async () => {
+      const id = get().activeBoardId ?? get().board?.id;
+      if (!id) return;
+      await apiDeleteBoard(id);
+      const data = await fetchBoards();
+      set({ boards: data.boards, activeBoardId: data.activeBoardId });
+      if (data.activeBoardId) {
+        const payload = await fetchBoard(data.activeBoardId);
+        get().hydrate(payload, false);
+      }
+    },
+
+    importBoardFromPayload: async (payload) => {
+      await importBoard(payload);
+      const data = await fetchBoards();
+      set({ boards: data.boards, activeBoardId: data.activeBoardId });
+      if (data.activeBoardId) {
+        const p = await fetchBoard(data.activeBoardId);
+        get().hydrate(p, false);
+      }
+    },
+
+    backupNow: async () => {
+      const res = await createBackup();
+      set({ lastBackupAt: res.createdAt });
     },
 
     updateBoard: patchBoard,
@@ -541,6 +616,23 @@ export const useBoardStore = create<BoardState>()((set, get) => {
         mapCard(cards, id, (c) =>
           withBadges(touch({ ...c, cover: { ...c.cover, ...coverPatch } })),
         ),
+      ),
+
+    setCardCritical: (id, critical) =>
+      patchCards((cards) => mapCard(cards, id, (c) => touch({ ...c, critical }))),
+
+    addCardLink: (fromId, toCardId, type = "next") =>
+      patchCards((cards) =>
+        mapCard(cards, fromId, (c) => {
+          const links = c.links ?? [];
+          if (fromId === toCardId || links.some((l) => l.toCardId === toCardId && l.type === type)) return c;
+          return touch({ ...c, links: [...links, { id: uid(), toCardId, type }] });
+        }),
+      ),
+
+    removeCardLink: (fromId, linkId) =>
+      patchCards((cards) =>
+        mapCard(cards, fromId, (c) => touch({ ...c, links: (c.links ?? []).filter((l) => l.id !== linkId) })),
       ),
 
     // ----------------------------------------------------------- Checklists
@@ -871,6 +963,7 @@ export async function loadBoardIntoStore(): Promise<boolean> {
   try {
     const payload = await fetchBoard();
     store.getState().hydrate(payload, false);
+    await store.getState().loadBoards();
     return true;
   } catch {
     // Fallback: seed local para o app funcionar offline (modo demo)

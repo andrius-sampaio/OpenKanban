@@ -4,6 +4,7 @@ import { useBoardStore, orderedCards } from "@/store/board-store";
 import { sortByPos } from "@/lib/position";
 import { Avatar } from "@/components/ui/avatar";
 import { LabelPill } from "@/components/ui/badge";
+import { cn } from "@/lib/cn";
 import type { Card, List } from "@/types/trello";
 
 /** Painel de produtividade do quadro (feature paga no Trello). */
@@ -75,6 +76,32 @@ export function ProductivityView() {
         <StatCard label="Atrasados" value={String(stats.late.length)} accent="red" />
         <StatCard label="Sem membro" value={String(stats.unassigned.length)} />
       </div>
+
+      {/* Saúde do fluxo */}
+      <section className="rounded-xl bg-white/95 p-4 shadow-card">
+        <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-trello-navy">
+          <AlarmClock className="h-4 w-4 text-amber-600" />
+          Saúde do fluxo (WIP / gargalos)
+        </h3>
+        <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-4">
+          {openLists.map((l) => {
+            const listCards = stats.open.filter((c) => c.idList === l.id);
+            const stalled = listCards.filter((c) => Date.now() - new Date(c.listEntries?.[l.id] ?? c.dateLastActivity).getTime() > 3 * 24 * 3600 * 1000).length;
+            const isDone = doneList?.id === l.id;
+            return (
+              <div key={l.id} className="rounded-lg border border-black/10 bg-trello-list/40 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-sm font-semibold text-trello-navy">{l.name}</p>
+                  <span className="text-xs text-trello-faint">{listCards.length}</span>
+                </div>
+                <p className={cn("mt-1 text-[11px]", stalled > 0 && !isDone ? "font-semibold text-amber-700" : "text-trello-faint")}>
+                  {isDone ? "Coluna de conclusão" : `${stalled} parado(s) há +3 dias`}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Conclusão por membro */}

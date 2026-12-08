@@ -12,6 +12,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { useBoardStore } from "@/store/board-store";
 import { useUiStore, toast } from "@/store/ui-store";
+import { exportBoardUrl } from "@/lib/api";
 import { AutomationPanel } from "@/components/automation/AutomationPanel";
 import { Avatar } from "@/components/ui/avatar";
 import { Crown } from "@/components/ui/crown";
@@ -29,6 +30,17 @@ const BOARD_BACKGROUNDS = [
   { label: "Rosa", color: "#CD5A91" },
   { label: "Cinza", color: "#838C91" },
   { label: "Escuro", color: "#1D2125" },
+];
+
+const BOARD_GRADIENTS = [
+  { label: "Oceano", value: "linear-gradient(135deg, #0079BF 0%, #00AECC 100%)" },
+  { label: "Pôr do sol", value: "linear-gradient(135deg, #FF9F1A 0%, #EB5A46 100%)" },
+  { label: "Floresta", value: "linear-gradient(135deg, #519839 0%, #00C2E0 100%)" },
+  { label: "Uva", value: "linear-gradient(135deg, #89609E 0%, #CD5A91 100%)" },
+  { label: "Noite", value: "linear-gradient(135deg, #1D2125 0%, #344563 100%)" },
+  { label: "Aurora", value: "linear-gradient(135deg, #00C2E0 0%, #51E898 100%)" },
+  { label: "Fogo", value: "linear-gradient(135deg, #B04632 0%, #D29034 100%)" },
+  { label: "Aço", value: "linear-gradient(135deg, #355263 0%, #838C91 100%)" },
 ];
 
 /** Menu lateral direito do board (estilo Trello: menu com scroll). */
@@ -82,6 +94,9 @@ export function BoardMenu() {
             </section>
           )}
 
+          {/* Quadros / backup */}
+          <BoardsSection />
+
           {/* Membros do quadro (adicionar/remover) */}
           <MembersSection />
 
@@ -92,6 +107,7 @@ export function BoardMenu() {
                 <Image className="h-4 w-4 text-trello-faint" />
                 Fundo do quadro
               </h3>
+              <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-trello-faint">Cores</p>
               <div className="grid grid-cols-4 gap-1.5">
                 {BOARD_BACKGROUNDS.map((bg) => (
                   <button
@@ -102,6 +118,24 @@ export function BoardMenu() {
                     style={{ backgroundColor: bg.color }}
                   >
                     {board.prefs.background === bg.color && !board.prefs.backgroundImage && (
+                      <span className="absolute inset-0 grid place-items-center">
+                        <Check className="h-4 w-4 text-white drop-shadow" />
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              <p className="mb-1.5 mt-3 text-[11px] font-medium uppercase tracking-wide text-trello-faint">Gradientes</p>
+              <div className="grid grid-cols-4 gap-1.5">
+                {BOARD_GRADIENTS.map((bg) => (
+                  <button
+                    key={bg.label}
+                    onClick={() => updateBoard({ prefs: { ...board.prefs, background: bg.value, backgroundImage: null } })}
+                    title={bg.label}
+                    className="group relative h-10 rounded-lg transition-transform hover:scale-105"
+                    style={{ backgroundImage: bg.value }}
+                  >
+                    {board.prefs.background === bg.value && !board.prefs.backgroundImage && (
                       <span className="absolute inset-0 grid place-items-center">
                         <Check className="h-4 w-4 text-white drop-shadow" />
                       </span>
@@ -474,6 +508,74 @@ function ArchivedCardsSection() {
           })}
         </ul>
       )}
+    </section>
+  );
+}
+
+function BoardsSection() {
+  const board = useBoardStore((s) => s.board);
+  const boards = useBoardStore((s) => s.boards);
+  const activeBoardId = useBoardStore((s) => s.activeBoardId);
+  const switchBoard = useBoardStore((s) => s.switchBoard);
+  const createNewBoard = useBoardStore((s) => s.createNewBoard);
+  const deleteActiveBoard = useBoardStore((s) => s.deleteActiveBoard);
+  const importBoardFromPayload = useBoardStore((s) => s.importBoardFromPayload);
+  const backupNow = useBoardStore((s) => s.backupNow);
+  const lastBackupAt = useBoardStore((s) => s.lastBackupAt);
+  const [name, setName] = useState("");
+  const [template, setTemplate] = useState("blank");
+
+  const onExport = async () => {
+    const url = await exportBoardUrl(activeBoardId ?? board?.id);
+    window.open(url, "_blank");
+  };
+
+  const onImport = async (file?: File) => {
+    if (!file) return;
+    const text = await file.text();
+    const payload = JSON.parse(text);
+    await importBoardFromPayload(payload);
+    toast.success("Quadro importado");
+  };
+
+  const onBackup = async () => {
+    await backupNow();
+    toast.success("Backup criado em server/data/backups");
+  };
+
+  return (
+    <section className="border-b border-black/10 p-3">
+      <h3 className="mb-2 text-sm font-semibold text-trello-navy">Quadros</h3>
+      <div className="mb-2 flex flex-col gap-1">
+        {boards.map((b) => (
+          <button key={b.id} onClick={() => void switchBoard(b.id)} className={cn("flex items-center justify-between rounded-md px-2 py-1.5 text-left text-sm hover:bg-black/5", (activeBoardId ?? board?.id) === b.id && "bg-trello-blue/10 text-trello-blue font-medium")}> 
+            <span className="truncate">{b.name}</span>
+            {(activeBoardId ?? board?.id) === b.id && <Check className="h-4 w-4" />}
+          </button>
+        ))}
+      </div>
+      <div className="mb-2 flex gap-1.5">
+        <Input value={name} onChange={(e)=>setName(e.target.value)} placeholder="Nome do novo quadro..." className="h-8 min-w-0 flex-1 text-sm" />
+      </div>
+      <div className="mb-2 flex gap-1.5">
+        <select value={template} onChange={(e)=>setTemplate(e.target.value)} className="h-8 flex-1 rounded-md border border-black/10 bg-white px-2 text-xs">
+          <option value="blank">Em branco</option>
+          <option value="personal">Pessoal (seed)</option>
+          <option value="study">Estudos</option>
+          <option value="freelance">Freelance</option>
+        </select>
+        <Button size="sm" onClick={async ()=>{ if(!name.trim()) return; await createNewBoard(name.trim(), template); setName(""); toast.success("Quadro criado"); }} disabled={!name.trim()}>Criar</Button>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <button onClick={() => void onExport()} className="rounded-md bg-black/5 px-2 py-1.5 text-xs font-medium text-trello-navy hover:bg-black/10">Exportar JSON</button>
+        <label className="cursor-pointer rounded-md bg-black/5 px-2 py-1.5 text-xs font-medium text-trello-navy hover:bg-black/10">
+          Importar
+          <input type="file" accept="application/json" className="hidden" onChange={(e)=>{ const f=e.target.files?.[0]; void onImport(f); e.target.value=""; }} />
+        </label>
+        <button onClick={() => void onBackup()} className="rounded-md bg-black/5 px-2 py-1.5 text-xs font-medium text-trello-navy hover:bg-black/10">Backup agora</button>
+        {boards.length > 1 && <button onClick={async ()=>{ if(confirm("Excluir o quadro ativo?")) { await deleteActiveBoard(); toast.info("Quadro excluído"); } }} className="rounded-md bg-red-50 px-2 py-1.5 text-xs font-medium text-red-600 hover:bg-red-100">Excluir quadro</button>}
+      </div>
+      {lastBackupAt && <p className="mt-2 text-[11px] text-trello-faint">Último backup: {new Date(lastBackupAt).toLocaleString()}</p>}
     </section>
   );
 }

@@ -32,7 +32,35 @@ const COVER_COLORS: Record<string, string> = {
   lime: "#4BBF6B",
   sky: "#00AECC",
   black: "#344563",
+  g_ocean: "linear-gradient(135deg, #0079BF 0%, #00AECC 100%)",
+  g_sunset: "linear-gradient(135deg, #FF9F1A 0%, #EB5A46 100%)",
+  g_forest: "linear-gradient(135deg, #519839 0%, #00C2E0 100%)",
+  g_grape: "linear-gradient(135deg, #89609E 0%, #CD5A91 100%)",
+  g_night: "linear-gradient(135deg, #1D2125 0%, #344563 100%)",
+  g_aurora: "linear-gradient(135deg, #00C2E0 0%, #51E898 100%)",
 };
+
+function coverStyle(value: string): React.CSSProperties {
+  return value.includes("gradient(") ? { backgroundImage: value } : { backgroundColor: value };
+}
+
+/** Escala térmica para prioridade do Backlog: P1 quente/forte -> frias/fracas. */
+function priorityBadgeStyle(priority: number): React.CSSProperties {
+  // Normaliza: P1 = 0 (quente), prioridades maiores tendem a 1 (frio)
+  const t = Math.min(Math.max((priority - 1) / 8, 0), 1);
+  // Hue: 8 (vermelho quente) -> 210 (azul frio)
+  const hue = Math.round(8 + t * 202);
+  // Saturação e luminosidade: forte/quente -> mais suave/frio
+  const sat = Math.round(85 - t * 35);
+  const light = Math.round(45 + t * 18);
+  const bg = `hsl(${hue} ${sat}% ${light}%)`;
+  const text = t < 0.72 ? "#FFFFFF" : "#344563";
+  return {
+    backgroundColor: bg,
+    color: text,
+    border: `1px solid hsl(${hue} ${Math.max(sat - 10, 20)}% ${Math.max(light - 10, 20)}%)`,
+  };
+}
 
 /** Badge de prazo estilo Trello (evidência: card-front-badges). */
 export function DueBadge({ card }: { card: Card }) {
@@ -149,8 +177,8 @@ export function CardItem({
     disabled: filtersActive || sortDisabled,
   });
 
-  const coverColor = card.cover.color ? COVER_COLORS[card.cover.color] : null;
-  const fullCover = card.cover.size === "full" && coverColor;
+  const coverValue = card.cover.color ? (COVER_COLORS[card.cover.color] ?? null) : null;
+  const fullCover = card.cover.size === "full" && coverValue;
 
   return (
     <li
@@ -164,20 +192,21 @@ export function CardItem({
         {...listeners}
         onClick={() => !overlay && openCard(card.id)}
         className={cn(
-          "group relative cursor-pointer rounded-lg border-b border-trello-border bg-trello-surface shadow-card transition-shadow hover:shadow-card-hover",
-          overlay && "cursor-grabbing shadow-card-hover",
+          "group relative cursor-pointer rounded-lg border border-trello-border/60 border-b-2 border-b-black/10 bg-trello-surface shadow-card transition-all duration-150 hover:-translate-y-0.5 hover:shadow-card-hover",
+          "before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:rounded-t-lg before:bg-white/80",
+          overlay && "cursor-grabbing shadow-card-hover -translate-y-1 scale-[1.02]",
           isDragging && "opacity-40",
         )}
-        style={fullCover ? { backgroundColor: coverColor ?? undefined, borderBottomColor: "transparent" } : undefined}
+        style={fullCover && coverValue ? { ...coverStyle(coverValue), borderBottomColor: "rgba(0,0,0,0.2)" } : undefined}
       >
         {/* Atalhos rápidos (canto superior direito) */}
         {!overlay && <CardQuickActions card={card} />}
 
-        {/* Capa (cover) — normal: faixa colorida; full: fundo inteiro */}
-        {coverColor && !fullCover && (
-          <div className="h-8 rounded-t-lg" style={{ backgroundColor: coverColor }} />
+        {/* Capa (cover) — normal: faixa colorida/gradiente; full: fundo inteiro */}
+        {coverValue && !fullCover && (
+          <div className="h-8 rounded-t-lg" style={coverStyle(coverValue)} />
         )}
-        <div className={cn("px-2.5 pb-3", fullCover ? "pt-2" : coverColor ? "pt-1.5" : "pt-2")}>
+        <div className={cn("px-2.5 pb-3", fullCover ? "pt-2" : coverValue ? "pt-1.5" : "pt-2")}>
           {card.idLabels.length > 0 && (
             <div className="mb-1.5 flex flex-wrap gap-1">
               {card.idLabels.map((id) => {
@@ -194,6 +223,7 @@ export function CardItem({
               fullCover ? "text-white" : "text-trello-navy",
             )}
           >
+            {card.critical && <span className="mr-1 inline-block rounded-sm bg-red-100 px-1 py-px align-middle text-[10px] font-bold text-red-700">CRÍTICO</span>}
             {card.name}
           </p>
           {(card.badges.description ||
@@ -238,14 +268,8 @@ export function CardItem({
           {card.backlogPriority != null && (
             <div className="mt-1.5 flex items-center gap-1">
               <span
-                className={cn(
-                  "rounded-[3px] px-1.5 py-0.5 text-[11px] font-bold",
-                  card.backlogPriority === 1
-                    ? "bg-[#B04632] text-white"
-                    : card.backlogPriority <= 3
-                      ? "bg-[#D29034] text-white"
-                      : "bg-[#F0F1F4] text-[#44546F]",
-                )}
+                className="rounded-[3px] px-1.5 py-0.5 text-[11px] font-bold shadow-sm"
+                style={priorityBadgeStyle(card.backlogPriority)}
                 title={`Prioridade P${card.backlogPriority} (posição no Backlog)`}
               >
                 P{card.backlogPriority}

@@ -16,9 +16,23 @@ const COVER_COLORS: Record<CoverColor, string> = {
   lime: "#4BBF6B",
   sky: "#00AECC",
   black: "#344563",
+  g_ocean: "linear-gradient(135deg, #0079BF 0%, #00AECC 100%)",
+  g_sunset: "linear-gradient(135deg, #FF9F1A 0%, #EB5A46 100%)",
+  g_forest: "linear-gradient(135deg, #519839 0%, #00C2E0 100%)",
+  g_grape: "linear-gradient(135deg, #89609E 0%, #CD5A91 100%)",
+  g_night: "linear-gradient(135deg, #1D2125 0%, #344563 100%)",
+  g_aurora: "linear-gradient(135deg, #00C2E0 0%, #51E898 100%)",
 };
 
-/** Seletor de capa do card (cores + tamanho normal/completa). */
+const SOLID_COLORS = (Object.keys(COVER_COLORS) as CoverColor[]).filter((c) => !c.startsWith("g_"));
+const GRADIENT_COLORS = (Object.keys(COVER_COLORS) as CoverColor[]).filter((c) => c.startsWith("g_"));
+
+function coverStyle(color: CoverColor): React.CSSProperties {
+  const value = COVER_COLORS[color];
+  return value.includes("gradient(") ? { backgroundImage: value } : { backgroundColor: value };
+}
+
+/** Seletor de capa do card (cores + gradientes + tamanho normal/completa). */
 export function CoverPickerPopover({ card, children }: { card: Card; children: ReactNode }) {
   const setCardCover = useBoardStore((s) => s.setCardCover);
   const [open, setOpen] = useState(false);
@@ -31,8 +45,27 @@ export function CoverPickerPopover({ card, children }: { card: Card; children: R
           <Image className="h-3.5 w-3.5" />
           Capa
         </p>
-        <div className="grid grid-cols-4 gap-1.5 p-2">
-          {(Object.keys(COVER_COLORS) as CoverColor[]).map((color) => (
+        <p className="px-2 text-[11px] font-medium uppercase tracking-wide text-trello-faint">Cores</p>
+        <div className="grid grid-cols-5 gap-1.5 p-2">
+          {SOLID_COLORS.map((color) => (
+            <button
+              key={color}
+              onClick={() => {
+                setCardCover(card.id, { color, idAttachment: null });
+                setOpen(false);
+              }}
+              className={cn(
+                "h-8 rounded-lg transition-transform hover:scale-105",
+                card.cover.color === color && "ring-2 ring-trello-blue ring-offset-2",
+              )}
+              style={coverStyle(color)}
+              aria-label={color}
+            />
+          ))}
+        </div>
+        <p className="px-2 text-[11px] font-medium uppercase tracking-wide text-trello-faint">Gradientes</p>
+        <div className="grid grid-cols-3 gap-1.5 p-2">
+          {GRADIENT_COLORS.map((color) => (
             <button
               key={color}
               onClick={() => {
@@ -43,7 +76,7 @@ export function CoverPickerPopover({ card, children }: { card: Card; children: R
                 "h-10 rounded-lg transition-transform hover:scale-105",
                 card.cover.color === color && "ring-2 ring-trello-blue ring-offset-2",
               )}
-              style={{ backgroundColor: COVER_COLORS[color] }}
+              style={coverStyle(color)}
               aria-label={color}
             />
           ))}

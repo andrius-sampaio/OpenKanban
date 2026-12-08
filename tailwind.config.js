@@ -87,9 +87,9 @@ export default {
         ],
       },
       boxShadow: {
-        card: "0 1px 1px rgba(9,30,66,0.25), 0 0 0 1px rgba(9,30,66,0.08)",
-        "card-hover": "0 8px 16px -4px rgba(9,30,66,0.25), 0 0 0 1px rgba(9,30,66,0.08)",
-        list: "0 1px 1px rgba(9,30,66,0.25), 0 0 0 1px rgba(9,30,66,0.08)",
+        card: "0 1px 0 rgba(9,30,66,0.25), 0 2px 4px rgba(9,30,66,0.18), 0 0 0 1px rgba(9,30,66,0.06)",
+        "card-hover": "0 10px 20px -6px rgba(9,30,66,0.35), 0 4px 8px rgba(9,30,66,0.18), 0 0 0 1px rgba(9,30,66,0.08)",
+        list: "0 2px 4px rgba(9,30,66,0.18), 0 8px 16px -4px rgba(9,30,66,0.25), 0 0 0 1px rgba(9,30,66,0.08), inset 0 1px 0 rgba(255,255,255,0.7)",
         popover:
           "0 8px 16px -4px rgba(9,30,66,0.25), 0 0 0 1px rgba(9,30,66,0.08)",
       },

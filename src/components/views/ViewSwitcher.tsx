@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Columns3, CalendarDays, GanttChartSquare, Check, SlidersHorizontal, BarChart3 } from "lucide-react";
+import { Columns3, CalendarDays, GanttChartSquare, Check, SlidersHorizontal, BarChart3, Sun, GitBranch } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,6 +13,7 @@ const VIEWS: Array<{
   label: string;
   icon: typeof Columns3;
   desc: string;
+  shortcut: string;
   premium?: boolean;
 }> = [
   {
@@ -20,27 +21,42 @@ const VIEWS: Array<{
     label: "Quadro",
     icon: Columns3,
     desc: "Visualização clássica de listas e cards (Kanban).",
+    shortcut: "1",
+  },
+  {
+    id: "today",
+    label: "Hoje",
+    icon: Sun,
+    desc: "O que precisa de atenção agora: atrasados, vencendo e em andamento.",
+    shortcut: "2",
+  },
+  {
+    id: "flow",
+    label: "Fluxo",
+    icon: GitBranch,
+    desc: "Mapa visual de cards linkados por sequência (projeto/fase).",
+    shortcut: "3",
   },
   {
     id: "calendar",
     label: "Calendário",
     icon: CalendarDays,
-    desc: "Cards organizados pelos prazos — simulação de feature paga.",
-    premium: true,
+    desc: "Cards organizados pelos prazos.",
+    shortcut: "4",
   },
   {
     id: "timeline",
     label: "Linha do tempo",
     icon: GanttChartSquare,
-    desc: "Cronograma por lista usando início e prazo — simulação de feature paga.",
-    premium: true,
+    desc: "Cronograma por lista usando início e prazo.",
+    shortcut: "5",
   },
   {
     id: "productivity",
     label: "Produtividade",
     icon: BarChart3,
-    desc: "Dashboard com conclusão por membro, atrasos e uso de etiquetas.",
-    premium: true,
+    desc: "Dashboard com conclusão, atrasos, WIP e saúde do fluxo.",
+    shortcut: "6",
   },
 ];
 
@@ -81,6 +97,7 @@ export function ViewSwitcher() {
                     PRO
                   </span>
                 )}
+                <span className="ml-auto rounded bg-black/5 px-1.5 py-px text-[10px] font-normal text-trello-faint">{v.shortcut}</span>
               </span>
               <span className="block text-xs font-normal text-trello-faint">{v.desc}</span>
             </span>
