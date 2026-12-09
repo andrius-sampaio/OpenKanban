@@ -101,6 +101,7 @@ export function BoardView() {
     const cardId = String(active.id);
     const fromListId = findListIdOf(cardId);
     const overId = String(over.id);
+    const isEndTarget = overId.endsWith("__end");
     const overListId = isEndTarget ? overId.replace(/__end$/, "") : findListIdOf(overId);
     if (!fromListId || !overListId) return;
 
