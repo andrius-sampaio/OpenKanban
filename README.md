@@ -207,6 +207,42 @@ src/
 
 ---
 
+## 🗓️ Google Agenda por membro (iCal)
+
+A integração com o Google Agenda usa **link iCal público** (`.ics`) — sem OAuth,
+sem projeto no Google Cloud, sem nenhuma credencial armazenada. **Só leitura.**
+
+**Como vincular:**
+1. No Google Agenda, abra a agenda do membro → **Configurações** → na seção
+   *Integrar a agenda*, copie a **URL secreta no formato iCal** (ou a URL pública
+   iCal, se a agenda for pública).
+2. No OpenKanban: **Menu → Membros → vincular Google Agenda…** → cole a URL.
+3. Abra a view **Calendário** — os eventos do membro aparecem junto dos prazos
+   dos cards.
+
+**Endpoint:** `GET /api/calendar/ics?url=<iCal-url>` (proxy no servidor local;
+o servidor busca, valida e cacheia o `.ics` por 1h com `ical.js`; eventos da
+janela de 90 dias, incluindo recorrências).
+
+**Segurança (sua preocupação considerada):**
+- Só **HTTPS**; hosts locais/privados bloqueados (anti-SSRF: `127.0.0.1`,
+  `localhost`, `10.x`, `192.168.x`, `172.16–31.x`, `169.254.169.254`, IPv6
+  interno, `file://`, `javascript:`; DNS resolvido e re-verificado).
+- A URL iCal (um segredo de leitura pessoal) fica **só no banco local**
+  (`server/data`, gitignored); nunca vai ao GitHub; **nunca é exibida
+  em texto completo** na UI.
+- Eventos são buscados sob demanda, cacheados em memória e **não persistidos**.
+- Os eventos contêm dados pessoais (nomes, horários): fiquem acessíveis apenas
+  neste PC — servidor só escuta `127.0.0.1`.
+- O e-mail do membro permanece opcional, local e **mascarado** na tela.
+
+**Limitações:** só leitura (não escreve no Google Agenda); depende da URL iCal
+permanecer válida/secreta; agendas restritas precisam ser tornadas públicas
+pelo dono. Para sincronização bidirecional (criar eventos no Google a partir
+dos prazos), a alternativa é OAuth 2.0 com o escopo `calendar.events`.
+
+---
+
 ## Como executar (jeito fácil, para qualquer usuário)
 
 ### Linux (Zorin/Ubuntu)
@@ -259,42 +295,124 @@ Use **somente a chave `anon` (pública)**. Nunca coloque a `service_role` no fro
 ```bash
 npm run dev
 ```
-Sem as variáveis, o app continua em modo local (JSON). Com as variáveis, pede
-login por e-mail e salva no Supabase.
+O app exibirá a tela de login por link mágico (e-mail).
 
-### 4. Deploy (Vercel)
-1. Importe o repositório na Vercel.
-2. Adicione as duas variáveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
-3. Build command: `npm run build` — Output: `dist` (já configurado em `vercel.json`).
+### 4. Publicar na Vercel
+1. Suba o projeto no GitHub.
+2. Importe o repositório na Vercel (o `vercel.json` já configura build/output).
+3. Cadastre `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` em **Environment Variables**.
+4. Faça o deploy e pronto: o link funciona em qualquer dispositivo.
+
+### Como funciona a nuvem
+- Cada usuário vê apenas os próprios quadros (RLS por `user_id`).
+- O app salva o quadro inteiro como JSON (`boards.data`) com debounce.
+- **Backup agora** grava uma cópia em `board_backups` (também protegida por RLS).
+- Sem as variáveis de ambiente, nada muda: o app continua local-first.
+
+### Segurança
+- A `anon key` é pública por design; a proteção real vem das políticas RLS.
+- Para dados sensíveis, configure e-mail confirmado e, se necessário, MFA no Supabase.
 
 ---
 
-## 🗓️ Google Agenda por membro (iCal)
+## Instalador com ícone (recomendado para leigos)
 
-A integração com o Google Agenda usa **link iCal público** (`.ics`) — sem OAuth,
-sem projeto no Google Cloud, sem nenhuma credencial armazenada. **Só leitura.**
+Na pasta do projeto existe o ícone **"Instalar OpenKanban"** (`Instalar OpenKanban.desktop`),
+com um ícone SVG próprio (`public/install.svg`).
 
-**Como vincular:**
-1. No Google Agenda, abra a agenda do membro → **Configurações** → na seção
-   *Integrar a agenda*, copie a **URL secreta no formato iCal** (ou a URL pública
-   iCal, se a agenda for pública).
-2. No OpenKanban: **Menu → Membros → vincular Google Agenda…** → cole a URL.
-3. Abra a view **Calendário** — os eventos do membro aparecem junto dos prazos
-   dos cards.
+1. Dê dois cliques em **Instalar OpenKanban** (na Área de Trabalho ou no menu de aplicativos).
+2. O instalador:
+   - instala as dependências;
+   - compila o app;
+   - cria o executável `OpenKanban` na pasta do projeto;
+   - cria os atalhos com o ícone `public/kanban.svg` no menu e na Área de Trabalho;
+   - cria o comando `openkanban` em `~/bin`.
+3. Depois, abra pelo ícone **OpenKanban** ou pelo comando `openkanban`.
 
-**Endpoint:** `GET /api/calendar/ics?url=<iCal-url>` (proxy no servidor local;
-o servidor busca, valida e cacheia o `.ics` por 1h com `ical.js`; eventos da
-janela de 90 dias, incluindo recorrências).
+> Se o duplo clique em um arquivo `.desktop` não fizer nada no gerenciador de arquivos,
+> abra o **menu de aplicativos** (tecla Super), procure por **OpenKanban** (ou
+> **Instalar OpenKanban**) e clique por lá. Isso contorna a restrição de segurança
+> do Nautilus para arquivos `.desktop` dentro de pastas.
 
-**Segurança:**
-- Só **HTTPS**; hosts locais/privados bloqueados (anti-SSRF: `127.0.0.1`,
-  `localhost`, `10.x`, `192.168.x`, `172.16–31.x`, `169.254.169.254`, IPv6
-  interno; DNS resolvido e re-verificado).
-- A URL iCal fica **só no banco local** (`server/data/`, gitignored); nunca vai
-  ao GitHub; **nunca é exibida em texto completo** na UI.
-- Eventos são buscados sob demanda, cacheados em memória e **não persistidos**.
-- O servidor só escuta `127.0.0.1`.
+---
 
-**Limitações:** só leitura (não escreve no Google Agenda); depende da URL iCal
-permanecer válida/secreta. Para sincronização bidirecional, a alternativa é
-OAuth 2.0 com o escopo `calendar.events`.
+## PWA (instalar como aplicativo)
+
+O build de produção já gera **manifest + service worker** (via `vite-plugin-pwa`).
+
+- **No computador (Chrome/Edge):** abra o app publicado e use o ícone de instalação
+  na barra de endereço, ou **Menu → Aplicativo → Instalar aplicativo**.
+- **No celular:** abra no Chrome/Safari e escolha **Adicionar à tela inicial**.
+- O app abre em tela cheia (`display: standalone`), com ícone próprio
+  (`public/app-icon.svg` → PNGs 192/512/maskable).
+- Com o app já aberto uma vez, o shell (HTML/JS/CSS) funciona offline; os dados
+  em modo nuvem usam o último quadro em cache local e sincronizam ao voltar a conexão.
+
+Ícones podem ser regenerados com:
+
+```bash
+npm run icons
+```
+
+### Deploy na Vercel (modo online)
+
+1. Configure o Supabase conforme a seção anterior (`supabase/schema.sql` + Auth).
+2. Importe o repositório na Vercel.
+3. Em **Environment Variables**, cadastre:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+4. Faça o deploy. O `vercel.json` já usa `npm run build` e publica `dist/`.
+5. No Supabase → Authentication → URL Configuration, coloque a URL da Vercel
+   em **Site URL** e **Redirect URLs**.
+
+Sem as variáveis, o deploy fica em modo local (e o `/api` não existe na Vercel);
+com elas, o app abre a tela de login e usa a nuvem.
+
+---
+
+## Deploy (Vercel)
+
+### Manual (do seu computador)
+```bash
+npm run deploy
+```
+Isso compila o app e envia o `dist/` para a Vercel usando o token salvo em
+`~/.config/openkanban/vercel-token` (e a config em `~/.config/openkanban/vercel.json`).
+
+### Automático (GitHub Actions)
+O workflow `.github/workflows/deploy.yml` publica na Vercel a cada push na `main`.
+Os secrets necessários já estão configurados no repositório:
+`VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT`,
+`VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
+
+### Domínio personalizado
+No painel da Vercel → projeto **openkanban** → **Settings → Domains**, adicione
+o domínio e configure o DNS indicado. Depois inclua a URL do domínio em
+Supabase → Authentication → URL Configuration (Site URL e Redirect URLs).
+
+---
+
+## Compartilhar quadro (somente leitura)
+
+No menu do quadro → **Compartilhar** → **Criar link público**.
+Qualquer pessoa com o link pode visualizar o quadro sem editar; o dono pode
+desativar o link a qualquer momento. O link usa um token aleatório e as políticas
+RLS garantem que só quadros marcados como públicos sejam acessíveis.
+
+## Seleção múltipla de cards
+
+- **Ctrl + clique** (ou **Cmd + clique** no macOS) seleciona/desmarca cards.
+- Com cards selecionados aparece uma barra flutuante para **mover** todos para
+  uma coluna ou **excluir** (Delete).
+- Excluir = arquivar: os cards vão para **Cards arquivados** e podem ser
+  restaurados em até **30 dias**.
+
+---
+
+## Colaboração em tempo real (MVP)
+
+- **Menu → Compartilhar → Convidar para editar** gera um link de convite (7 dias).
+- Quem aceitar entra como **editor** (ou visualizador) e passa a ver o quadro na lista.
+- Alterações são sincronizadas via **Supabase Realtime + Yjs (CRDT)**; avatares indicam quem está online.
+- Dono pode mudar a permissão ou remover colaboradores.
+- Edições concorrentes em campos/cards diferentes se combinam; o snapshot JSON é persistido com debounce.
